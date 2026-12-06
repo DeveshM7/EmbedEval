@@ -8,7 +8,7 @@ Build per-instance Docker images.
 
 Replaces build_instance_images.sh and build_riot_instance_images.sh, and adds
 NuttX, which previously had no general build path -- only 16 hand-written
-per-PR scripts, now under archive/nuttx-validation/.
+per-PR scripts, since removed (see git history).
 
 Requires the project's base image; see scripts/build_bases.py.
 
@@ -134,8 +134,7 @@ def build_nuttx_apptainer(instance_id: str, dry_run: bool = False) -> bool:
 
 
 def build_apptainer(instance_id: str, dry_run: bool = False) -> bool:
-    """Build a twister-pipeline Zephyr or a cmake-pipeline OpenThread instance
-    as an Apptainer image."""
+    """Build a twister-pipeline Zephyr instance as an Apptainer image."""
     d = instances.instance_dir(instance_id)
     missing = [f for f in APPTAINER_FILES if not (d / f).exists()]
     if missing:
@@ -145,8 +144,7 @@ def build_apptainer(instance_id: str, dry_run: bool = False) -> bool:
     image = au.instance_image(instance_id)
     logdir = au.path("logs", instance_id, "x").parent
     print(f"\n=== {instance_id} -> {image} ===")
-    cmake = meta.get("pipeline") == "cmake"
-    if not cmake and meta.get("pipeline") != "contiki-ng":
+    if meta.get("pipeline") != "contiki-ng":
         print(f"  era: Python {meta['python_version']}, SDK {meta['sdk_version']}")
     if dry_run:
         return True
@@ -155,7 +153,6 @@ def build_apptainer(instance_id: str, dry_run: bool = False) -> bool:
         bases = au.path("logs", "bases", "x").parent
         base = (au.ensure_contiki_ng_base(bases, json.loads((d / "instance.json").read_text()).get("ci_image"))
                 if meta.get("pipeline") == "contiki-ng" else
-                au.ensure_openthread_base(bases) if cmake else
                 au.ensure_base_images(meta["python_version"], meta["sdk_version"],
                                       meta["sdk_archive"], bases))
     except RuntimeError as e:

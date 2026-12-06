@@ -126,7 +126,7 @@ class PromptsTest(unittest.TestCase):
         self.assertEqual(hidden_tests.instance_warnings({}), None)
 
     def test_unsupported_keep_the_tests(self):
-        for project in ("openthread", "nuttx"):
+        for project in ("nuttx",):
             for iid in paths.discover_instances(project):
                 meta = paths.load_metadata(iid)
                 if project == "nuttx" and meta.get("runtime") == "apptainer":
@@ -151,7 +151,7 @@ class PromptsTest(unittest.TestCase):
 
 class CommandTimeoutTest(unittest.TestCase):
     """Main's per-command limit is 900 s for every project; Contiki-NG had
-    drifted to 1800 (copied from OpenThread). The ports evaluated against
+    drifted to 1800 (copied from another port). The ports evaluated against
     main's rules must apply 900 s, via the lookups harness/run.py uses."""
 
     def test_contiki_and_mynewt_use_mains_900s(self):

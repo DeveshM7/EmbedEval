@@ -510,8 +510,7 @@ The `INVALID` details:
 ### 7.3 Comparing with the gold set
 
 `triage/gold.json` lists PRs whose right answer is known: 8 that make
-valid instances and 11 that must be rejected (why each was chosen:
-[stage1_pr_candidates.md](stage1_pr_candidates.md)). After a change to
+valid instances and 11 that must be rejected. After a change to
 triage or the pipeline, run them and check nothing moved:
 
 ```bash
@@ -1029,5 +1028,4 @@ under the instance's protected paths is hidden: a file of it outside them
 ### 13.5 What is not covered
 
 The six NuttX instances in `docker/instances/` (Docker images) are not part of
-a cluster evaluation and their tests are not hidden. OpenThread has no
-instances. `harness/results.py` does not count either.
+a cluster evaluation and their tests are not hidden. `harness/results.py` does not count either.

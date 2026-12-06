@@ -5,9 +5,6 @@ Hard filters for Zephyr and Mynewt PR candidates.
 Use `--repo mynewt` with selftest, fetch, filter or enrich to dispatch to
 scripts/mynewt_candidates.py; Zephyr remains the default.
 
-Use `--repo openthread` with selftest, fetch, filter or enrich to dispatch to
-scripts/openthread_candidates.py; Zephyr remains the default.
-
     python scripts/filter_candidates.py selftest
     python scripts/filter_candidates.py fetch --since 2024-01-01 --until 2024-06-30
     python scripts/filter_candidates.py filter
@@ -814,7 +811,7 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def add_repo(command) -> None:
-        command.add_argument("--repo", choices=("zephyr", "mynewt", "openthread", "contiki-ng"),
+        command.add_argument("--repo", choices=("zephyr", "mynewt", "contiki-ng"),
                              default="zephyr")
 
     check = sub.add_parser("selftest", help="check known-good PRs survive")
@@ -856,10 +853,6 @@ def main() -> None:
     if args.cmd == "fetch":
         args.since = args.since or "2024-01-01"
         args.until = args.until or "2024-12-31"
-    if getattr(args, "repo", "zephyr") == "openthread":
-        import openthread_candidates
-        openthread_candidates.dispatch(args)
-        return
     if PROJECT != "zephyr":
         if not layout.run_dir():
             sys.exit(f"{PROJECT}: needs --run-dir, so as not to mix with Zephyr's candidates/")

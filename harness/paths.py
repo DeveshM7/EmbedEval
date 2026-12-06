@@ -60,7 +60,7 @@ TRAJECTORY_NAME = "trajectory.json"
 RUN_NAME = "run.json"        # how the agent's run ended (harness/run.py)
 GRADE_NAME = "grade.json"    # its grade; the run is finished once this exists
 
-PROJECTS = ("zephyr", "nuttx", "riot", "mynewt", "openthread", "contiki-ng")
+PROJECTS = ("zephyr", "nuttx", "riot", "mynewt", "contiki-ng")
 
 # LiteLLM model name -> directory name under the eval dir.
 # Unknown models raise rather than silently creating a new directory.

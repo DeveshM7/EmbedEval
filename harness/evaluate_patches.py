@@ -16,10 +16,9 @@ in a container started fresh from the instance image, so nothing the agent left
 behind -- stale build artefacts, a modified test file, a running process -- can
 influence the result. The patch text is the only thing that crosses over.
 
-Twister-pipeline Zephyr and cmake-pipeline OpenThread instances are graded in
-their Apptainer image instead (evaluate_apptainer): the patch on a fresh
-overlay, then the instance's `run_tests`, which must pass every test of the
-scenario (OpenThread: every listed test). So are RIOT layers, Contiki-NG
+Twister-pipeline Zephyr instances are graded in their Apptainer image instead
+(evaluate_apptainer): the patch on a fresh overlay, then the instance's
+`run_tests`, which must pass every test of the scenario. So are RIOT layers, Contiki-NG
 instances, and NuttX instances whose metadata says "runtime": "apptainer".
 
     EMBEDEVAL_INSTANCES_DIR=generated python harness/evaluate_patches.py \
@@ -319,7 +318,7 @@ def evaluate_patch(instance_id: str, model_name: str, timeout: int = 300) -> dic
     meta = paths.load_metadata(instance_id)
     if meta["project"] == "mynewt" and projects.setting(meta, "runtime") == "apptainer":
         return evaluate_mynewt(instance_id, model_name, meta, timeout)
-    # Twister Zephyr, RIOT layers, OpenThread, Contiki-NG, and NuttX instances
+    # Twister Zephyr, RIOT layers, Contiki-NG, and NuttX instances
     # rendered for Apptainer.
     if meta.get("pipeline") in projects.APPTAINER_PIPELINES or meta.get("runtime") == "apptainer":
         return evaluate_apptainer(instance_id, model_name, meta, timeout)

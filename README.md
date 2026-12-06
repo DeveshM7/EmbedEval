@@ -415,7 +415,7 @@ Mynewt, NuttX and Contiki-NG images are not published: a worker builds each
 instance's image inside the job, before its run, and removes it after grading.
 Each of those instances runs on one architecture only (Mynewt and Contiki-NG:
 x86_64; NuttX: 18 aarch64 and 11 x86_64). The six NuttX instances in
-`docker/instances/` and OpenThread (no instances) are not part of cluster
+`docker/instances/` are not part of cluster
 evaluation and have no hidden tests. Settings, results and what is hidden:
 [docs/running_on_scholar.md, section 13](docs/running_on_scholar.md#13-evaluating-on-the-cluster).
 
@@ -437,7 +437,7 @@ cluster/            the pipeline on Scholar: config, setup.py, prepare.py,
 docs/               running_on_scholar.md (using the pipeline),
                     pipeline_internals.md (how it works), pr_triage.md (the
                     model's triage instructions; contiki_ng_triage.md for
-                    Contiki-NG), stage1_pr_candidates.md (the gold PRs)
+                    Contiki-NG)
 triage/             models.json (model profiles), gold.json (the Zephyr gold set),
                     NuttX: nuttx_apps_gold.json, ga/ (prompt tuning), nuttx_reviewed/
 scripts/            Zephyr pipeline: filter_candidates.py, zephyr_env.py,
@@ -455,7 +455,6 @@ apptainer/instances/  validated Zephyr and RIOT instances: the benchmark (recipe
 generated/          Zephyr instances being generated and validated (not in git)
 outputs/            local agent runs and grades
 results/            completed Mynewt and Contiki-NG evaluation records and summary
-archive/            superseded work, kept for provenance
 ```
 
 Two files carry the per-project differences, and they are the first place to

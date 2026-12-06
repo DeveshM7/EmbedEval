@@ -65,8 +65,8 @@ def project_of(meta: dict) -> str:
 
 def supported(meta: dict) -> bool:
     """Whether this instance can hide the PR's tests: Zephyr, RIOT, Mynewt,
-    Contiki-NG, and NuttX only as an Apptainer image (Docker NuttX and OpenThread
-    keep them)."""
+    Contiki-NG, and NuttX only as an Apptainer image (Docker NuttX keeps
+    them)."""
     project = project_of(meta)
     if project == "nuttx":
         return meta.get("runtime") == "apptainer"

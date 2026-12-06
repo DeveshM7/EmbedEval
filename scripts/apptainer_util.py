@@ -48,10 +48,9 @@ import nuttx_platforms
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = REPO_ROOT / "templates" / "zephyr" / "apptainer"
 NUTTX_TEMPLATES = REPO_ROOT / "templates" / "nuttx" / "apptainer"
-OPENTHREAD_TEMPLATES = REPO_ROOT / "templates" / "openthread" / "apptainer"
 
 # Instance pipelines built, validated and run as Apptainer images.
-APPTAINER_PIPELINES = ("twister", "cmake", "contiki-ng")
+APPTAINER_PIPELINES = ("twister", "contiki-ng")
 
 
 def _default_root() -> Path:
@@ -187,12 +186,12 @@ def _run_build(cmd: list[str], fh, env: dict, cwd: Path, timeout: int) -> int | 
         return "timeout"
 
 
-def recipe_tag(definition: str, templates: Path = TEMPLATES) -> str:
+def recipe_tag(definition: str) -> str:
     """A short fingerprint of a shared image's recipe. It is part of the
     image's name, so changing the recipe (e.g. adding a compiler to sdk.def)
     builds a new image instead of silently reusing the old one."""
     import hashlib
-    return hashlib.sha256((templates / definition).read_bytes()).hexdigest()[:8]
+    return hashlib.sha256((TEMPLATES / definition).read_bytes()).hexdigest()[:8]
 
 
 def python_image(py: str) -> Path:
@@ -306,10 +305,6 @@ def nuttx_base_image(sim_config: str = "sim:nsh") -> Path:
     for name in ("base.def", "sim_tcbinfo_arm64.patch"):
         h.update((NUTTX_TEMPLATES / name).read_bytes())
     return shared_path("images", f"nuttx-sim-{h.hexdigest()[:8]}{host_tag()}.sif")
-
-
-def openthread_image() -> Path:
-    return shared_path("images", f"openthread-base-{recipe_tag('base.def', OPENTHREAD_TEMPLATES)}.sif")
 
 
 def instance_image(instance_id: str) -> Path:
@@ -459,16 +454,6 @@ def ensure_nuttx_base_image(logdir: Path, sim_config: str = "sim:nsh") -> Path:
         print(f"  building shared image {img.name} ...")
         if not build(img, nuttx_platforms.image_recipe(nuttx_platforms.canonical(sim_config)), {},
                      logdir / f"build-{img.stem}.log"):
-            raise RuntimeError(f"could not build {img.name}")
-    return img
-
-
-def ensure_openthread_base(logdir: Path) -> Path:
-    """Build the shared OpenThread toolchain image if it does not exist yet."""
-    img = openthread_image()
-    if not img.exists():
-        print(f"  building shared image {img.name} ...")
-        if not build(img, OPENTHREAD_TEMPLATES / "base.def", {}, logdir / f"build-{img.stem}.log"):
             raise RuntimeError(f"could not build {img.name}")
     return img
 

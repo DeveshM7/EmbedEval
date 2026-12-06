@@ -38,7 +38,7 @@ INSTANCE_ROOTS = ([Path(_override) if Path(_override).is_absolute() else REPO_RO
                         APPTAINER_INSTANCES / "nuttx", APPTAINER_INSTANCES / "contiki-ng",
                         REPO_ROOT / "docker" / "instances"])
 
-PROJECTS = ("zephyr", "nuttx", "riot", "mynewt", "openthread", "contiki-ng")
+PROJECTS = ("zephyr", "nuttx", "riot", "mynewt", "contiki-ng")
 
 _INSTANCE_RE = re.compile(
     r"^(?P<project>[a-z][a-z0-9-]*)__(?P=project)-(?P<pr>\d+(?:-a\d+|-t\d+|-c[0-9a-f]{8})?)$")

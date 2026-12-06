@@ -344,8 +344,8 @@ _WORKFLOW_STEP3 = """\
 
 def _hide_tests(meta: dict) -> bool:
     """Whether this run hides the PR's tests (harness/hidden_tests.py): when it is
-    on, for Zephyr, RIOT, Mynewt, Apptainer NuttX and Contiki-NG. OpenThread and
-    Docker NuttX keep the PR's tests in place; their task message is still the
+    on, for Zephyr, RIOT, Mynewt, Apptainer NuttX and Contiki-NG. Docker NuttX
+    keeps the PR's tests in place; their task message is still the
     problem statement alone (build_task)."""
     return hidden_tests.ENABLED and hidden_tests.supported(meta)
 

@@ -476,245 +476,12 @@ def check_verdict(v: dict | None, rec: dict) -> list[str]:
     return issues
 
 
-# ---------------------------------------------------------------- OpenThread
-
-
-def render_guard_resolution(res: dict, ci: list[str]) -> list[str]:
-    """Lines for the statically resolved #if guards of the changed test files
-    (test_guard_resolution of the enriched record)."""
-    fmt = lambda ms, all_: ", ".join(f"{m} = {'unknown' if v['value'] is None else v['value']} ({v['source']})"
-                                     for m, v in list(ms.items())[:8] if all_ or v["value"] != 1)
-    state = {True: "YES", False: "NO", None: "unknown"}
-    out = []
-    for path, r in res.items():
-        out.append(f"- {path}: test body enabled under the profile: {state[r['body_enabled']]}")
-        by_expr = {g["expr"]: g for g in r["guards"]}
-        for c in r["body_chain"]:
-            g = by_expr[c["expr"]]
-            out.append(f"  - around the test body: `{c['expr']}` ({c['branch']} branch) = "
-                       f"{'unknown' if c['value'] is None else c['value']}: {fmt(g['macros'], True)}")
-        if r["body_enabled"] is False and "ci_flips" in r:
-            if r["ci_flips"]:
-                out.append(f"  - a CI option could enable it: {', '.join(r['ci_flips'])}")
-            elif r["ci_flips_combined"]:
-                out.append("  - no single CI option enables it, but the CI options together (ci_cmake_options) do")
-            else:
-                out.append("  - no option in ci_cmake_options enables it")
-        shown = {c["expr"] for c in r["body_chain"]}
-        rest = sorted((g for g in r["guards"] if g["expr"] not in shown), key=lambda g: g["value"] == 1)[:8]
-        out += [f"  - other guard `{g['expr']}` = {'unknown' if g['value'] is None else g['value']}: "
-                f"{fmt(g['macros'], True)}" for g in rest]
-    return out
-
-
-def render_profiles(rec: dict) -> list[str]:
-    """Which execution profile the record's selection uses and why, and for each
-    profile of the base commit (upstream's own CI test jobs) whether it builds
-    the selected executables and compiles in the body of each changed test
-    source."""
-    name = rec.get("profile", "simulation")
-    out = ["", "## Execution profile", "",
-           f"- Selected profile: {name} ({rec.get('profile_why', 'the default')}). The options and the guard "
-           "resolution below are this profile's. A verdict may set `profile` to any profile below that builds "
-           "the target and does not compile out its test body.", "",
-           "| profile | targets built | test body enabled |", "|---|---|---|"]
-    state = {True: "YES", False: "NO", None: "unknown"}
-    for pname, p in (rec.get("profiles") or {}).items():
-        if isinstance(p["cmake_options"], str):
-            out.append(f"| {pname} | unavailable: {p['cmake_options'].removeprefix('ERROR: ')} | |")
-        else:
-            out.append(f"| {pname} | {', '.join(p['targets']) or 'none'} | "
-                       + ("; ".join(f"{s.rsplit('/', 1)[-1]} {state[b]}" for s, b in p["bodies"].items()) or "-") + " |")
-    return out
-
-
-def render_fix_symbols(rec: dict) -> list[str]:
-    """The record's fix_symbols: what the changed tests use that the fix's
-    production diff adds (mechanical; judging whether it is the PR's purpose is
-    the verdict's job)."""
-    syms = rec.get("fix_symbols") or []
-    out = ["## Symbols the test patch needs from the fix", ""]
-    if not syms:
-        return out + ["none found: no identifier, header or source the new test lines use is added by the "
-                      "production diff, so the tests likely build at the base.", ""]
-    out += ["Identifiers on added test lines that also occur on added production lines, new headers the "
-            "tests #include and new sources their CMake references. `at_base` yes: the name occurs "
-            "somewhere in the base tree (often on another class), so it does not prove the test builds.", "",
-            "| symbol | kind | used at | added at | at_base |", "|---|---|---|---|---|"]
-    out += [f"| {e['symbol']} | {e['kind']} | {e['test']} | {e['fix']} | {'yes' if e['at_base'] else 'no'} |"
-            for e in syms]
-    return out + [""]
-
-
-def render_record_openthread(rec: dict) -> str:
-    """The OpenThread enriched record (scripts/openthread_candidates.py) as
-    markdown. There are no twister or dry-run facts; its diffs are capped when
-    enriched, so the result is far below RECORD_BUDGET."""
-    out = [f"# PR #{rec['number']}: {rec['title']}", "",
-           f"- URL: {rec['url']}", f"- Merged: {rec.get('merged_at')}",
-           f"- Base commit (repo before this PR): {rec['base_commit']}",
-           f"- Fix commit (repo after this PR): {rec['fix_commit']}", "",
-           "## Description", "", rec.get("body") or "(not available)", "",
-           "## Changed files", "",
-           "Tests: " + ", ".join(rec["test_files"]),
-           "Production: " + ", ".join(rec["source_files"]), "",
-           "## Test inventory at the fix commit", "",
-           "`requires_options` are the OT_* options in the CMake `if()` guards around the target. "
-           "A unit test is one executable; its ctest name is the name in the first column.", "",
-           "### Unit executables (tests/unit/CMakeLists.txt)", ""]
-    out += [f"- {u['ctest_name']}: {', '.join(u['sources'])}"
-            + (f" [requires {', '.join(u['requires_options'])}]" if u["requires_options"] else "")
-            for u in rec["test_inventory"]["unit"]] or ["(none)"]
-    out += ["", "### GoogleTest executables (tests/gtest/CMakeLists.txt)", ""]
-    for g in rec["test_inventory"]["gtest"]:
-        out += [f"- {g['target']}: {', '.join(g['sources'])}"
-                + (f" [requires {', '.join(g['requires_options'])}]" if g["requires_options"] else ""),
-                f"  cases: {', '.join(g['cases']) or '(none found)'}"]
-    out += [] if rec["test_inventory"]["gtest"] else ["(none)"]
-    out += ["", "## Preprocessor guards in the changed test sources", ""]
-    out += [f"- {p}: {', '.join(o)}" for p, o in rec.get("test_config_guards", {}).items()] \
-        or ["(none)"]
-    out += render_profiles(rec)
-    out += ["", "## Guards resolved under the execution profile (static; they take precedence over your own "
-            "reading of headers)", "",
-            "A test whose body is not enabled only prints a notice and passes without running anything, "
-            "so it cannot fail before the fix.", ""]
-    out += render_guard_resolution(rec.get("test_guard_resolution", {}), rec["ci_cmake_options"]) or ["(none)"]
-    prof = rec.get("profile_cmake_options")
-    name = rec.get("profile", "simulation")
-    sim = name == "simulation"
-    out += ["", "## Options already set in the execution profile (" + (
-            "upstream script/cmake-build simulation at the base commit, then the profile's own args; later wins" if sim else
-            f"upstream's `{name}` CI job at the base commit"
-            + (", then -DOT_COMPILE_WARNING_AS_ERROR=OFF" if name == "toranj" else
-               f": what `{rec['profiles'][name]['configure']}` passes, then the job's arguments and "
-               "-DOT_COMPILE_WARNING_AS_ERROR=OFF; later wins")) + ")", "",
-            prof if isinstance(prof, str) else " ".join(prof or []) or "(not available)", ""]
-    out += ["## Additional options a verdict may request via cmake_options (the base commit's own CI, "
-            ".github/workflows/unit.yml)", "",
-            f"(none: the {name} profile takes no `cmake_options`)" if not sim else
-            " ".join(rec["ci_cmake_options"]) or "(none)", "",
-            *render_fix_symbols(rec),
-            "## Test changes (git diff base fix -- tests/)", "", "```diff", rec["diffs"]["tests"], "```", "",
-            "## Production changes (everything else)", "", "```diff", rec["diffs"]["source"], "```", ""]
-    return "\n".join(out)
-
-
-def check_verdict_openthread(v: dict | None, rec: dict) -> list[str]:
-    """What docs/openthread_triage.md requires, checked mechanically: form,
-    names that must exist in the inventory, options the base CI uses, and that
-    the test patch applies to the base. Judgement is not second-guessed."""
-    if v is None:
-        return ["the reply is not a JSON object"]
-    issues = []
-    if v.get("pr") != rec["number"]:
-        issues.append(f"`pr` must be {rec['number']}")
-    if v.get("verdict") not in ("accept", "reject", "hold"):
-        issues.append("`verdict` must be \"accept\", \"reject\" or \"hold\"")
-    if not str(v.get("reason") or "").strip():
-        issues.append("`reason` is required")
-    if v.get("verdict") != "accept":
-        return issues
-
-    if v.get("confidence") not in ("high", "medium", "low"):
-        issues.append("`confidence` must be high, medium or low")
-    oracle = v.get("oracle", "runtime")
-    if oracle not in ("runtime", "compile"):
-        issues.append("`oracle` must be \"runtime\" or \"compile\" (or left out for runtime)")
-    elif oracle == "compile":
-        known = {e["symbol"] for e in rec.get("fix_symbols") or []}
-        syms = v.get("compile_symbols")
-        if not isinstance(syms, list) or not syms:
-            issues.append("a compile oracle needs a non-empty `compile_symbols` list")
-        elif [x for x in syms if x not in known]:
-            issues.append(f"`compile_symbols` {[x for x in syms if x not in known]} are not in the record's "
-                          f"symbols the test patch needs from the fix: {sorted(known)}")
-        if v.get("pass_to_pass"):
-            issues.append("a compile oracle has `pass_to_pass` [] (nothing runs before the fix)")
-    if v.get("change_type") not in ("fix", "feature"):
-        issues.append("`change_type` must be fix or feature")
-    for field in ("problem_statement", "causal_chain"):
-        if not str(v.get(field) or "").strip():
-            issues.append(f"`{field}` is required")
-    suite, target = v.get("suite"), v.get("target")
-    if suite not in ("unit", "gtest"):
-        return issues + ["`suite` must be unit or gtest"]
-    inventory = rec["test_inventory"][suite]
-    entry = next((e for e in inventory if e["target"] == target), None)
-    if entry is None:
-        return issues + [f"`target` {target!r} is not a {suite} target in the inventory: "
-                         f"{[e['target'] for e in inventory]}"]
-
-    if suite == "gtest":
-        f2p_allowed = p2p_allowed = set(entry["cases"])
-    else:
-        f2p_allowed = {entry["ctest_name"]}     # the whole executable is the unit
-        p2p_allowed = {e["ctest_name"] for e in inventory} - f2p_allowed
-    for field, required, allowed in (("fail_to_pass", True, f2p_allowed),
-                                     ("pass_to_pass", False, p2p_allowed)):
-        names = v.get(field, [])
-        if not isinstance(names, list) or (required and not names):
-            issues.append(f"`{field}` must be a {'non-empty ' if required else ''}list of test names")
-        elif [n for n in names if n not in allowed]:
-            issues.append(f"`{field}` names not in the inventory of {target}: "
-                          f"{[n for n in names if n not in allowed]}. Allowed: {sorted(allowed)}")
-    if (isinstance(v.get("fail_to_pass"), list) and isinstance(v.get("pass_to_pass"), list)
-            and set(v["fail_to_pass"]) & set(v["pass_to_pass"])):
-        issues.append("a test cannot be in both `fail_to_pass` and `pass_to_pass`")
-
-    profile = v.get("profile") or rec.get("profile", "simulation")
-    import openthread_candidates
-    profiles = rec["profiles"]
-    if profile not in profiles:
-        return issues + [f"`profile` must be one of {list(profiles)} (or left out)"]
-    if isinstance(profiles[profile]["cmake_options"], str):
-        return issues + [f"`profile` {profile} is not available at the base commit "
-                         f"({profiles[profile]['cmake_options']}); use the default or hold"]
-    if profile != "simulation" and v.get("cmake_options"):
-        return issues + [f"the {profile} profile is upstream's own CI job and takes no `cmake_options` "
-                         "(only simulation does)"]
-    rec = openthread_candidates.profile_view(rec, profile)
-    if profile != "simulation" and (why := openthread_candidates.unbuilt_reasons(entry, rec)):
-        return issues + [f"{target} is not built under {profile}: {'; '.join(why)}"]
-    options = v.get("cmake_options", [])
-    if not isinstance(options, list) or not all(isinstance(o, str) for o in options):
-        issues.append("`cmake_options` must be a list of strings (usually [])")
-    elif [o for o in options if o not in rec["ci_cmake_options"]]:
-        issues.append(f"`cmake_options` {[o for o in options if o not in rec['ci_cmake_options']]} "
-                      f"are not options of the base commit's CI ({rec['ci_cmake_options']}); "
-                      "use [] or hold")
-    if issues:
-        return issues
-
-    states = {s: openthread_candidates.body_enabled(rec, s, options)
-              for s in entry["sources"] if s in rec["test_files"]}
-    if False in states.values() and True not in states.values():
-        off = [s for s, v in states.items() if v is False]
-        return [f"the test body of {off} is compiled out under the profile plus `cmake_options` "
-                f"({options}), so {target} passes without running it and cannot fail before the fix; "
-                "reject, or hold, unless a CI option enables it"]
-
-    patch = git("diff", rec["base_commit"], rec["fix_commit"], "--", "tests/").stdout
-    with tempfile.TemporaryDirectory() as tmp:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        clone = str(PROJECTS[PROJECT]["clone"]())
-        subprocess.run(["git", "-C", clone, "read-tree", rec["base_commit"]], env=env, check=True)
-        r = subprocess.run(["git", "-C", clone, "apply", "--check", "--cached", "-"],
-                           input=patch, env=env, capture_output=True, text=True)
-    return [f"the test patch does not apply to the base commit: {r.stderr.strip()[:200]}"] if r.returncode else []
-
-
 def use_project(name: str) -> None:
     """Select the repository being triaged (module-level, as --run-dir is)."""
     global PROJECT, INSTRUCTIONS, ENRICHED
     PROJECT = name
     INSTRUCTIONS = REPO_ROOT / PROJECTS[name]["instructions"]
     ENRICHED = PROJECTS[name]["enriched"]()
-
-
-def openthread_enriched() -> Path:
-    import openthread_candidates
-    return openthread_candidates.enriched_dir()
 
 
 def contiki_ng_enriched():
@@ -734,9 +501,6 @@ PROJECTS = {
                    "clone": layout.contiki_ng_clone, "render": render_record_contiki_ng, "check": check_verdict_contiki_ng},
     "zephyr": {"instructions": "docs/pr_triage.md", "enriched": layout.enriched,
                "clone": ensure_clone, "render": render_record, "check": check_verdict},
-    "openthread": {"instructions": "docs/openthread_triage.md", "enriched": openthread_enriched,
-                   "clone": layout.openthread_clone, "render": render_record_openthread,
-                   "check": check_verdict_openthread},
 }
 PROJECT = "zephyr"
 
@@ -1226,12 +990,6 @@ def cmd_run(args) -> None:
         stale_contiki = [n for n in prs if contiki_ng_candidates.stale_record(json.loads((ENRICHED / f"{n}.json").read_text()))]
         if stale_contiki:
             sys.exit(f"stale Contiki-NG records: {stale_contiki}; re-enrich")
-    if PROJECT == "openthread":
-        import openthread_candidates
-        stale = [p for p in prs if openthread_candidates.stale_record(json.loads((ENRICHED / f"{p}.json").read_text()))]
-        if stale:
-            sys.exit(f"ERROR: enriched records {stale} are not enrich_version {openthread_candidates.ENRICH_VERSION}. "
-                     "Run `python3 scripts/openthread_candidates.py enrich --local`.")
     no_dry = [p for p in prs if PROJECT == "zephyr" and load_dry_run(p) is None]
     if no_dry:
         print(f"  WARNING: no dry run for {no_dry}; the model sees no board/scenario table "
