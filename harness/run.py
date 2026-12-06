@@ -11,6 +11,8 @@ an Apptainer environment instead of Docker, e.g. with the local Qwen server:
     EMBEDEVAL_INSTANCES_DIR=generated python harness/run.py \
         --instance zephyr__zephyr-65697 --model qwen38-nvfp4
 
+So do NuttX instances whose metadata says "runtime": "apptainer".
+
 Each run goes to its own folder, <eval dir>/<model>/<project>/<PR>/ (see
 harness/paths.py): patch.diff, trajectory.json, run.json (how the run ended),
 and grade.json, written as soon as the run ends. As on SWE-bench, only a run
@@ -41,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hidden_tests
 import paths
 import projects
+from patch_checks import protected_ranges_touched
 
 try:
     from dotenv import load_dotenv
@@ -280,13 +283,16 @@ def check_api_key(model_name: str) -> None:
 
 def build_prompts(meta: dict) -> tuple[str, str]:
     cfg = projects.config_for(meta)
-    hide = hidden_tests.ENABLED
+    hide = _hide_tests(meta)
     if hide:      # harness/hidden_tests.py: the PR's tests are not given
         project = hidden_tests.project_of(meta)
         cfg = {**cfg, "orientation": hidden_tests.ORIENTATION[project],
                "extra_warnings": hidden_tests.WARNINGS[project]}
-    protected = " or ".join(f"`{p}`" for p in cfg["protected_paths"])
-    warn = cfg["extra_warnings"]
+    own = hidden_tests.instance_warnings(meta) if hide else meta.get("extra_warnings")
+    # An instance's metadata may name its own protected paths, and add warnings
+    # of its own after the project's (Mynewt: test support in production files).
+    protected = " or ".join(f"`{p}`" for p in projects.setting(meta, "protected_paths"))
+    warn = "\n\n".join(w for w in (cfg["extra_warnings"], own) if w)
     system = SYSTEM_TEMPLATE.format(
         label=cfg["label"], orientation=cfg["orientation"]
     )
@@ -334,6 +340,14 @@ _WORKFLOW_STEP3 = """\
    - If run_tests shows tests FAILING: fix your change and go back to step 3
    - If run_tests shows all target tests PASSING: go to step 4
 """
+
+
+def _hide_tests(meta: dict) -> bool:
+    """Whether this run hides the PR's tests (harness/hidden_tests.py): when it is
+    on, for Zephyr, RIOT, Mynewt, Apptainer NuttX and Contiki-NG. Docker NuttX
+    keeps the PR's tests in place; their task message is still the
+    problem statement alone (build_task)."""
+    return hidden_tests.ENABLED and hidden_tests.supported(meta)
 
 
 def _swap(text: str, old: str, new: str) -> str:
@@ -402,10 +416,14 @@ def build_task(meta: dict) -> str:
 def make_environment(meta: dict):
     cfg = projects.config_for(meta)
     if cfg.get("runtime") == "apptainer":
-        # Zephyr: an Apptainer image built by scripts/build_instances.py.
+        # Zephyr: an Apptainer image built by scripts/build_instances.py. So are
+        # RIOT layers, Mynewt, and NuttX instances whose metadata says
+        # "runtime": "apptainer" (projects.config_for).
         sys.path.insert(0, str(paths.REPO_ROOT / "scripts"))
         import apptainer_util
         from apptainer_env import ApptainerEnvironment
+
+        apptainer_util.require_host_arch(meta)   # a no-op without metadata host_arch
 
         # The image carries the PR's test changes as uncommitted edits.
         # Committing them in this run's overlay before the agent starts makes
@@ -420,6 +438,30 @@ def make_environment(meta: dict):
         # failure stops the run as an infrastructure error, never a silent leak.
         one_commit = ('cd /testbed && n=$(git rev-list --all | wc -l) && [ "$n" = 1 ] '
                       '|| { echo "git history has $n commits, expected 1"; exit 1; }')
+        if meta["project"] == "mynewt":
+            # Mynewt: the instance image as built here, unpacked to a writable
+            # sandbox (native builds are much faster there than in a .sif), in a
+            # network namespace of its own (scripts/mynewt_network.py). The PR's
+            # tests are committed in the image already: hidden, they come out
+            # before the history becomes one commit (hidden_tests.history_command);
+            # otherwise the history is made one commit with them in it.
+            hide = _hide_tests(meta)
+            setup = [hidden_tests.history_command(meta, hide), one_commit]
+            if hide:
+                setup.append(hidden_tests.setup_command(meta))
+            return ApptainerEnvironment(image=apptainer_util.instance_image(meta["instance_id"]),
+                                        name=meta["instance_id"], cwd="/testbed",
+                                        timeout=projects.setting(meta, "command_timeout", 900),
+                                        setup_commands=setup, sandbox=True,
+                                        network_fixture=meta.get("network_fixture"),
+                                        isolate_network=True)
+        if meta["project"] == "contiki-ng":
+            # Contiki-NG: its protected tests are in tests/ and regression-tests/.
+            commit_tests = ("cd /testbed && "
+                            "if [ -d tests ]; then git add -A -- tests/; fi; "
+                            "if [ -d regression-tests ]; then git add -A -- regression-tests/; fi; "
+                            "git -c user.name=EmbedEval -c user.email=embedeval@localhost "
+                            "commit -q -m 'Protected upstream tests'")
         import registry   # the validated image: pulled from the registry if published
         image, layer = apptainer_util.instance_container(
             meta, registry.image_for(meta["instance_id"]))
@@ -428,11 +470,35 @@ def make_environment(meta: dict):
             # it behind a one-commit .git (scripts/zephyr_gitlayer.py).
             import zephyr_gitlayer
             layer = zephyr_gitlayer.pull(meta["instance_id"])
+        # NuttX, Contiki-NG: the history becomes one commit first, for both
+        # repositories (hidden_tests.history_command), hidden or not.
+        hide = _hide_tests(meta)
+        history = ([hidden_tests.history_command(meta, hide)]
+                   if meta["project"] in ("nuttx", "contiki-ng") else [])
+        if hide:
+            setup = [*history, one_commit, hidden_tests.setup_command(meta)]
+        elif meta["project"] == "nuttx":
+            # NuttX needs no tests commit: its test changes are in apps/, a
+            # repository of its own that the image keeps out of the kernel's
+            # git.
+            setup = [*history, one_commit]
+        else:
+            setup = [*history, one_commit, commit_tests]
+        # A 32-bit Contiki-NG image (the older CI eras) runs from a writable
+        # sandbox of its own, not under an overlay: it cannot run from its SIF
+        # (apptainer_util.runnable_image), and over a sandbox directory
+        # Apptainer mounts kernel overlayfs (not fuse-overlayfs, as over a SIF)
+        # in a user namespace without `userxattr`: it can mark no directory
+        # opaque, so removing a directory of the image that has files
+        # (one_root's .git/refs, git clean, make clean) fails with an I/O
+        # error.
         return ApptainerEnvironment(image=image, layer=layer,
                                     name=meta["instance_id"], cwd="/testbed",
                                     timeout=cfg.get("command_timeout", 900),
-                                    setup_commands=[one_commit, hidden_tests.setup_command(meta)]
-                                    if hidden_tests.ENABLED else [one_commit, commit_tests])
+                                    local_overlay=meta["project"] == "contiki-ng",
+                                    sandbox=(meta["project"] == "contiki-ng"
+                                             and apptainer_util.is_i386_sif(image)),
+                                    setup_commands=setup)
 
     # NuttX, RIOT: Docker.
     kwargs = dict(image=meta["docker_image"], cwd="/testbed", timeout=180)
@@ -504,17 +570,34 @@ def capture_patch(env, meta: dict, start: str = "HEAD") -> tuple[str, list[str]]
     filtered to files_changed_by_fix and silently discarded anything else.
     Protected paths are excluded from the patch but reported, so test tampering
     is visible rather than quietly dropped.
+
+    The diff crosses the environment base64-encoded: command output is read
+    as text with universal newlines, which turns a lone carriage return (in a
+    console log the agent saved, say) into a line break and corrupts the
+    patch; nothing else in the output (a container warning) can mix in.
     """
-    protected = projects.config_for(meta)["protected_paths"]
+    protected = projects.setting(meta, "protected_paths")
     excludes = " ".join(f"':(exclude){p}'" for p in protected)
-    patch = env.execute({"command": f"cd /testbed && git add -A && "
-                                    f"git diff --cached --binary {start} -- . {excludes}"}
-                        ).get("output", "")
+    out = env.execute({"command": f"cd /testbed && git add -A && "
+                                  f"git diff --cached --binary {start} -- . {excludes} | base64 -w0 "
+                                  f"&& echo && echo EMBEDEVAL-PATCH-END"}).get("output", "")
+    patch = decode_patch(out)
     touched = env.execute(
         {"command": f"cd /testbed && git diff --cached --name-only {start} -- "
                     + " ".join(f"'{p}'" for p in protected)}
     ).get("output", "")
-    return patch, [t for t in touched.splitlines() if t.strip()]
+    return patch, sorted(set([t for t in touched.splitlines() if t.strip()] + protected_ranges_touched(patch, meta)))
+
+
+def decode_patch(output: str) -> str:
+    """The patch from capture_patch's command output: the base64 line just
+    before the end marker, decoded exactly."""
+    import base64
+    lines = output.splitlines()
+    if "EMBEDEVAL-PATCH-END" not in lines:
+        raise RuntimeError(f"could not capture the patch: {output[-300:]}")
+    encoded = lines[lines.index("EMBEDEVAL-PATCH-END") - 1].strip()
+    return base64.b64decode(encoded).decode("utf-8", errors="surrogateescape") if encoded else ""
 
 
 # The run in progress, for the SIGTERM handler:
@@ -613,7 +696,7 @@ def run_one(instance_id: str, model_name: str, args, attempt: int = 1) -> dict:
         "error": None,
         "patch_empty": True,
         "protected_touched": [],
-        "tests_hidden": hidden_tests.ENABLED,
+        "tests_hidden": _hide_tests(meta),
         "statement": statement_of(meta)[1],
     }
     start = time.time()
@@ -621,7 +704,8 @@ def run_one(instance_id: str, model_name: str, args, attempt: int = 1) -> dict:
 
     def save_patch() -> None:
         patch, touched = capture_patch(env, meta, base)
-        paths.patch_path(instance_id, full_model).write_text(patch)
+        # Byte for byte, as captured (capture_patch).
+        paths.patch_path(instance_id, full_model).write_bytes(patch.encode("utf-8", errors="surrogateescape"))
         record["patch_empty"] = not patch.strip()
         record["protected_touched"] = touched
 

@@ -22,7 +22,8 @@ import layout  # noqa: E402  (first: reads --run-dir; see scripts/layout.py)
 from layout import show  # noqa: E402,F401
 
 # Where instance directories are read from: the validated twister-pipeline
-# Zephyr instances in apptainer/instances/ (written there only by
+# Zephyr instances in apptainer/instances/ and NuttX ones in
+# apptainer/instances/nuttx/ (written there only by
 # scripts/promote_instance.py), then the Docker instances in docker/instances/.
 # EMBEDEVAL_INSTANCES_DIR replaces both -- e.g. generated/, so a freshly
 # generated instance can be built and validated before it is promoted, and
@@ -32,7 +33,11 @@ from layout import show  # noqa: E402,F401
 _override = os.environ.get("EMBEDEVAL_INSTANCES_DIR")
 INSTANCE_ROOTS = ([Path(_override) if Path(_override).is_absolute() else REPO_ROOT / _override]
                   if _override else [layout.generated()] if layout.run_dir()
-                  else [REPO_ROOT / "apptainer" / "instances", REPO_ROOT / "docker" / "instances"])
+                  else [REPO_ROOT / "apptainer" / "instances",
+                        REPO_ROOT / "apptainer" / "instances" / "mynewt",
+                        REPO_ROOT / "apptainer" / "instances" / "nuttx",
+                        REPO_ROOT / "apptainer" / "instances" / "contiki-ng",
+                        REPO_ROOT / "docker" / "instances"])
 #
 # Agent runs and their grades go to one folder per run,
 # <eval dir>/<model>/<project>/<PR>/, never overwritten by another run. The eval
@@ -55,7 +60,7 @@ TRAJECTORY_NAME = "trajectory.json"
 RUN_NAME = "run.json"        # how the agent's run ended (harness/run.py)
 GRADE_NAME = "grade.json"    # its grade; the run is finished once this exists
 
-PROJECTS = ("zephyr", "nuttx", "riot")
+PROJECTS = ("zephyr", "nuttx", "riot", "mynewt", "contiki-ng")
 
 # LiteLLM model name -> directory name under the eval dir.
 # Unknown models raise rather than silently creating a new directory.
@@ -66,6 +71,12 @@ MODEL_DIRS: dict[str, str] = {
     "together_ai/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8": "Qwen-3-coder",
     "together_ai/deepseek-ai/DeepSeek-V3": "DeepSeek-V3",
 }
+# Local open-weights models: every profile of triage/models.json, served by
+# scripts/serve_triage_model.sh (vLLM, OpenAI-compatible) as openai/<profile>;
+# see LOCAL_MODELS in harness/run.py. Adding a model is adding its profile.
+LOCAL_PROFILES = [name for name in json.loads((REPO_ROOT / "triage" / "models.json").read_text())
+                  if not name.startswith("_")]
+MODEL_DIRS.update({f"openai/{name}": name for name in LOCAL_PROFILES})
 
 # Local open-weights models served by scripts/serve_triage_model.sh (vLLM,
 # OpenAI-compatible): every profile of triage/models.json, as openai/<profile>.
@@ -76,7 +87,9 @@ MODEL_DIRS.update({f"openai/{name}": name for name in LOCAL_PROFILES})
 # Accepted shorthands, so --model gpt-5.4 works as well as --model openai/gpt-5.4.
 MODEL_ALIASES: dict[str, str] = {short: full for full, short in MODEL_DIRS.items()}
 
-_INSTANCE_RE = re.compile(r"^(?P<project>[a-z]+)__(?P=project)-(?P<pr>\d+)$")
+_INSTANCE_RE = re.compile(
+    r"^(?P<project>[a-z][a-z0-9-]*)__(?P=project)-(?P<pr>\d+(?:-a\d+|-t\d+|-c[0-9a-f]{8})?)$"
+)
 
 
 class UnknownModelError(ValueError):
@@ -84,11 +97,14 @@ class UnknownModelError(ValueError):
 
 
 def split_instance(instance_id: str) -> tuple[str, str]:
-    """'zephyr__zephyr-65697' -> ('zephyr', '65697')."""
+    """'zephyr__zephyr-65697' -> ('zephyr', '65697'); the PR part keeps a NuttX
+    apps PR ('nuttx__nuttx-3299-a651' -> '3299-a651') and a Mynewt test PR or
+    fix commit ('-t<test PR>', '-c<fix SHA>')."""
     m = _INSTANCE_RE.match(instance_id)
     if not m:
         raise ValueError(
-            f"malformed instance id {instance_id!r}; expected <project>__<project>-<PR>"
+            f"malformed instance id {instance_id!r}; expected <project>__<project>-<PR>, "
+            "optionally with -a<apps PR> (NuttX), -t<test PR> or -c<fix SHA> (Mynewt)"
         )
     return m.group("project"), m.group("pr")
 

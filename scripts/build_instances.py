@@ -8,7 +8,7 @@ Build per-instance Docker images.
 
 Replaces build_instance_images.sh and build_riot_instance_images.sh, and adds
 NuttX, which previously had no general build path -- only 16 hand-written
-per-PR scripts, now under archive/nuttx-validation/.
+per-PR scripts, since removed (see git history).
 
 Requires the project's base image; see scripts/build_bases.py.
 
@@ -21,11 +21,17 @@ instance.def instead of a Dockerfile) are built with Apptainer instead:
 The shared Python and SDK layers of the PR's era are built first if they do
 not exist yet (scripts/apptainer_util.py), then the instance image FROM them.
 Images go under the work root, never into the repo.
+
+So are NuttX instances rendered with --runtime apptainer
+(scripts/render_nuttx_instance.py), FROM the shared NuttX image. Given local
+clones (EMBEDEVAL_NUTTX_CLONE, EMBEDEVAL_NUTTX_APPS_CLONE), the kernel and
+apps are checked out from them rather than cloned from GitHub.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -34,6 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import layout  # noqa: E402  (first: reads --run-dir)
 import apptainer_util as au
 import build_config
 import instances
@@ -41,6 +48,89 @@ import instances
 REQUIRED_FILES = ("Dockerfile", "metadata.json", "test_patch.diff", "run_tests.sh")
 APPTAINER_FILES = ("instance.def", "instance.json", "metadata.json", "test_patch.diff",
                    "run_tests.py")
+MYNEWT_APPTAINER_FILES = ("instance.def", "metadata.json", "test_patch.diff", "run_tests.sh",
+                          "bench.json")
+
+
+def build_mynewt_apptainer(instance_id: str, dry_run: bool = False) -> bool:
+    """Build a Mynewt instance using the shared Mynewt image."""
+    d = instances.instance_dir(instance_id)
+    meta = instances.load_metadata(instance_id)
+    missing = [f for f in MYNEWT_APPTAINER_FILES if not (d / f).exists()]
+    if missing:
+        print(f"  ERROR: {instance_id} missing {', '.join(missing)}")
+        return False
+    try:
+        au.require_host_arch(meta)
+    except RuntimeError as e:
+        print(f"  ERROR: {e}")
+        return False
+    image = au.instance_image(instance_id)
+    logdir = au.path("logs", instance_id, "x").parent
+    clone, args, binds = au.mynewt_clone(), {}, {}
+    if clone:
+        binds[clone.resolve()] = "/embedeval-src/mynewt-core.git"
+    print(f"\n=== {instance_id} -> {image} ===")
+    print(f"  source: {clone or 'GitHub'}")
+    if dry_run:
+        return True
+    start = time.time()
+    try:
+        args["BASE_IMAGE"] = str(au.ensure_mynewt_base_image(
+            au.path("logs", "bases", "x").parent))
+    except RuntimeError as e:
+        print(f"  ERROR: {e}")
+        return False
+    ok = au.build(image, d / "instance.def", args, logdir / "build.log",
+                  timeout_min=int(os.environ.get("EMBEDEVAL_BUILD_TIMEOUT_MIN", "60")),
+                  binds=binds)
+    mins = (time.time() - start) / 60
+    size = f", {image.stat().st_size / 2**30:.1f} GB" if ok else ""
+    print(f"  {'built' if ok else 'FAILED'} in {mins:.1f} min{size}; log: {logdir / 'build.log'}")
+    return ok
+
+
+NUTTX_APPTAINER_FILES = ("instance.def", "metadata.json", "test_patch.diff", "run_tests.sh")
+
+
+def build_nuttx_apptainer(instance_id: str, dry_run: bool = False) -> bool:
+    """Build a NuttX instance as an Apptainer image."""
+    d = instances.instance_dir(instance_id)
+    meta = instances.load_metadata(instance_id)
+    missing = [f for f in NUTTX_APPTAINER_FILES if not (d / f).exists()]
+    if missing:
+        print(f"  ERROR: {instance_id} missing {', '.join(missing)}")
+        return False
+    try:
+        au.require_host_arch(meta)
+    except RuntimeError as e:
+        print(f"  ERROR: {e}")
+        return False
+    image = au.instance_image(instance_id)
+    logdir = au.path("logs", instance_id, "x").parent
+    args, binds = {}, {}
+    for arg, clone, dst in zip(("KERNEL_REPO", "APPS_REPO"), layout.nuttx_clones(),
+                               ("/embedeval-src/nuttx.git", "/embedeval-src/nuttx-apps.git")):
+        if clone:
+            binds[clone.resolve()] = args[arg] = dst
+    print(f"\n=== {instance_id} -> {image} ===")
+    print(f"  sources: {', '.join(f'{k}={v}' for k, v in args.items()) or 'GitHub'}")
+    if dry_run:
+        return True
+    start = time.time()
+    try:
+        args["BASE_IMAGE"] = str(au.ensure_nuttx_base_image(
+            au.path("logs", "bases", "x").parent, meta.get("sim_config", "sim:nsh")))
+    except RuntimeError as e:
+        print(f"  ERROR: {e}")
+        return False
+    ok = au.build(image, d / "instance.def", args, logdir / "build.log",
+                  timeout_min=int(os.environ.get("EMBEDEVAL_BUILD_TIMEOUT_MIN", "60")),
+                  binds=binds)
+    mins = (time.time() - start) / 60
+    size = f", {image.stat().st_size / 2**30:.1f} GB" if ok else ""
+    print(f"  {'built' if ok else 'FAILED'} in {mins:.1f} min{size}; log: {logdir / 'build.log'}")
+    return ok
 
 
 def build_apptainer(instance_id: str, dry_run: bool = False) -> bool:
@@ -54,13 +144,17 @@ def build_apptainer(instance_id: str, dry_run: bool = False) -> bool:
     image = au.instance_image(instance_id)
     logdir = au.path("logs", instance_id, "x").parent
     print(f"\n=== {instance_id} -> {image} ===")
-    print(f"  era: Python {meta['python_version']}, SDK {meta['sdk_version']}")
+    if meta.get("pipeline") != "contiki-ng":
+        print(f"  era: Python {meta['python_version']}, SDK {meta['sdk_version']}")
     if dry_run:
         return True
     start = time.time()
     try:
-        base = au.ensure_base_images(meta["python_version"], meta["sdk_version"],
-                                     meta["sdk_archive"], au.path("logs", "bases", "x").parent)
+        bases = au.path("logs", "bases", "x").parent
+        base = (au.ensure_contiki_ng_base(bases, json.loads((d / "instance.json").read_text()).get("ci_image"))
+                if meta.get("pipeline") == "contiki-ng" else
+                au.ensure_base_images(meta["python_version"], meta["sdk_version"],
+                                      meta["sdk_archive"], bases))
     except RuntimeError as e:
         print(f"  ERROR: {e}")
         return False
@@ -77,6 +171,10 @@ def build_apptainer(instance_id: str, dry_run: bool = False) -> bool:
 def build_instance(instance_id: str, dry_run: bool = False, no_cache: bool = False) -> bool:
     d = instances.instance_dir(instance_id)
     if (d / "instance.def").exists():
+        if instances.split_instance(instance_id)[0] == "mynewt":
+            return build_mynewt_apptainer(instance_id, dry_run)
+        if instances.split_instance(instance_id)[0] == "nuttx":
+            return build_nuttx_apptainer(instance_id, dry_run)
         return build_apptainer(instance_id, dry_run)
     if instances.split_instance(instance_id)[0] == "zephyr":
         print(f"  SKIP: {instance_id} has no instance.def. Zephyr instances are built with "

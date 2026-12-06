@@ -25,6 +25,10 @@ Shared between runs, set by environment variable:
                             and what GitHub said about each PR (github/)
                             (scripts/apptainer_util.py)
     EMBEDEVAL_ZEPHYR_CLONE  the full Zephyr clone; default candidates/zephyr.git
+    EMBEDEVAL_NUTTX_CLONE, EMBEDEVAL_NUTTX_APPS_CLONE
+                            full NuttX kernel and apps clones, if any: NuttX
+                            Apptainer images check out from them instead of
+                            GitHub, and the validator diffs the fix there
 
 Imported before any module computes a path, so it reads `--run-dir` from the
 command line itself and removes it, before argparse sees the arguments.
@@ -95,7 +99,10 @@ def generated() -> Path:
 
 
 def outputs() -> Path:
-    return _here("outputs", "outputs")
+    """EMBEDEVAL_OUTPUTS_DIR, else the run's or the repository's outputs/
+    (cluster/node_worker.py's evaluate phase keeps each evaluation apart)."""
+    value = os.environ.get("EMBEDEVAL_OUTPUTS_DIR")
+    return Path(value) if value else _here("outputs", "outputs")
 
 
 def lookup_overlay() -> Path | None:
@@ -110,6 +117,12 @@ def zephyr_clone() -> Path:
     return Path(value) if value else REPO_ROOT / "candidates" / "zephyr.git"
 
 
+def nuttx_clones() -> tuple[Path | None, Path | None]:
+    """The local NuttX kernel and apps clones; None for one not given."""
+    return tuple(Path(os.environ[v]) if os.environ.get(v) else None
+                 for v in ("EMBEDEVAL_NUTTX_CLONE", "EMBEDEVAL_NUTTX_APPS_CLONE"))
+
+
 def show(p: Path) -> str:
     """A path for printing: relative to the repository or the run folder when
     inside one, else absolute."""
@@ -118,3 +131,11 @@ def show(p: Path) -> str:
         if root is not None and (p == root or root in p.parents):
             return str(p.relative_to(root))
     return str(p)
+
+
+def contiki_ng_clone() -> Path:
+    value = os.environ.get("EMBEDEVAL_CONTIKI_NG_CLONE")
+    if value:
+        return Path(value)
+    import apptainer_util
+    return apptainer_util.shared_root() / "contiki-ng.git"

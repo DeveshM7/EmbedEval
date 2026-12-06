@@ -45,6 +45,12 @@ _ORIENTATION = {
         "incrementally. Never run distclean or configure.sh -- reconfiguring "
         "discards the container's setup and breaks the test runner."
     ),
+    "mynewt": (
+        "The Apache Mynewt (mynewt-core) source is at /testbed; its tests are a "
+        "selftest package built with `newt` for the native simulator through a "
+        "newt project at /project. `run_tests` builds and runs every test case. "
+        "Fix library source, never the selftest package. Do not edit /project."
+    ),
     "riot": (
         "Builds use GNU Make. Tests are unit-test suites under tests/unittests that "
         "compile to a native host binary -- there is no emulator. `run_tests` already "
@@ -52,7 +58,7 @@ _ORIENTATION = {
     ),
 }
 
-# Zephyr only: twister's run_tests has its own exit codes.
+# Zephyr and Mynewt: their run_tests have exit codes of their own.
 _EXTRA_WARNINGS = {
     "zephyr": (
         "`run_tests` exit codes on this instance: 0 = all tests passed, "
@@ -62,7 +68,31 @@ _EXTRA_WARNINGS = {
         "that is what grading checks. A run takes one to several minutes; "
         "tests under QEMU include the emulator's boot."
     ),
+    "mynewt": (
+        "`run_tests` exit codes on this instance: 0 = every test case passed, "
+        "1 = a test case failed, 2 = timed out, 3 = the build failed or the "
+        "results were incomplete."
+    ),
 }
+
+# NuttX instances rendered for Apptainer (scripts/render_nuttx_instance.py), whose
+# metadata says "runtime": "apptainer". Their images are configured but not
+# prebuilt, and their run_tests (templates/nuttx/apptainer/run_tests.sh.tmpl)
+# only runs ostest. The Docker NuttX instances keep the project's settings.
+_NUTTX_APPTAINER = (
+    "Two repos: the kernel at /testbed and the applications at /testbed/apps. "
+    "Builds use GNU Make and are already configured for sim:nsh, which produces "
+    "a native binary at /testbed/nuttx. Run `make -j$(nproc)` to build; "
+    "later builds are incremental. Never run distclean or configure.sh -- reconfiguring "
+    "discards the container's setup and breaks the test runner."
+)
+_NUTTX_APPTAINER_WARNINGS = (
+    "`run_tests` exit codes on this instance: run it after building; it runs the whole "
+    "ostest suite. 0 = ostest finished cleanly and every changed test ran, 1 = any "
+    "other completed run (a test failed, or a changed test did not run), 2 = timed out. "
+    "If `run_tests` times out (exit code 2) with no test results, your change has "
+    "introduced a hang or an infinite loop. Do NOT submit -- investigate further."
+)
 
 # RIOT instances built as a layer (scripts/riot_instance.py).
 _RIOT_LAYER = (
@@ -77,6 +107,16 @@ _RIOT_LAYER_WARNINGS = (
 )
 
 PROJECTS: dict[str, dict] = {
+    "contiki-ng": {
+        "label": "Contiki-NG",
+        "orientation": "Run `run_tests` to rebuild and execute the fixed upstream native units or Cooja scenarios. The selected target and configuration are fixed by this instance.",
+        "extra_warnings": "Exit 2 means a build failed; exit 3 means required named tests did not execute.",
+        "protected_paths": ["tests/", "regression-tests/", "tools/cooja/"],
+        "runtime": "apptainer", "rebuild_command": "",
+        # Main's per-command limit (Zephyr's too). run_tests' own build (900 s)
+        # and run (300 s) caps fit inside it.
+        "command_timeout": 900,
+    },
     "zephyr": {
         "label": "Zephyr RTOS",
         "orientation": _ORIENTATION["zephyr"],
@@ -86,7 +126,9 @@ PROJECTS: dict[str, dict] = {
         # were touched.
         "protected_paths": ["tests/"],
         # Zephyr instances are Apptainer images from the twister pipeline
-        # (harness/apptainer_env.py). NuttX and RIOT still run in Docker.
+        # (harness/apptainer_env.py). NuttX and RIOT still run in Docker,
+        # except NuttX instances whose metadata sets "runtime": "apptainer"
+        # and RIOT layer instances (config_for).
         "runtime": "apptainer",
         # run_tests rebuilds as well as running, so there is no separate
         # rebuild step to show the agent.
@@ -122,16 +164,43 @@ PROJECTS: dict[str, dict] = {
         # largest observed failure mode.
         "rebuild_command": "",
     },
+    "mynewt": {
+        "label": "Apache Mynewt",
+        "orientation": _ORIENTATION["mynewt"],
+        # An instance's own warnings (metadata) follow these (harness/run.py).
+        "extra_warnings": _EXTRA_WARNINGS["mynewt"],
+        "protected_paths": ["fs/fcb2/selftest/", "kernel/os/selftest/", "encoding/json/selftest/"],
+        "needs_qemu_cleanup": False,
+        "clean_paths": [],
+        "docker_platform": "linux/amd64",
+        "runtime": "apptainer",
+        "build_command": "true",
+        "rebuild_command": "",
+        "run_command": "run_tests",
+    },
 }
+
+
+# Instance pipelines graded as Apptainer images (evaluate_patches.py): twister
+# (Zephyr), riot-layer (RIOT), contiki-ng. Apptainer NuttX
+# and Mynewt instances are told apart by their metadata "runtime" instead.
+APPTAINER_PIPELINES = ("twister", "riot-layer", "contiki-ng")
 
 
 def config_for(meta: dict) -> dict:
     """The project configuration for one instance. A Zephyr instance must come
     from the twister pipeline; the Docker ones in docker/instances/ are kept as
     reference metadata only and cannot be run."""
+    if meta["project"] == "contiki-ng" and meta.get("pipeline") != "contiki-ng":
+        raise ValueError("Contiki-NG requires a generated Contiki-NG pipeline instance")
     if meta.get("pipeline") == "riot-layer":
         return {**config("riot"), "runtime": "apptainer", "orientation": _RIOT_LAYER,
                 "extra_warnings": _RIOT_LAYER_WARNINGS}
+    if meta["project"] == "nuttx" and meta.get("runtime") == "apptainer":
+        # A cold native compile plus ostest took up to five minutes in local
+        # validation, hence the longer command limit.
+        return {**config("nuttx"), "runtime": "apptainer", "orientation": _NUTTX_APPTAINER,
+                "extra_warnings": _NUTTX_APPTAINER_WARNINGS, "command_timeout": 600}
     if meta["project"] == "zephyr" and meta.get("pipeline") != "twister":
         raise ValueError(f"{meta.get('instance_id')}: not a twister-pipeline instance. "
                          "Zephyr instances are run from generated/ "

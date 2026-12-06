@@ -1,6 +1,7 @@
 """
-Apptainer plumbing shared by the Zephyr twister pipeline: where large files
-live, how images are built, and the only way anything gets deleted.
+Apptainer plumbing shared by the Zephyr twister pipeline and the NuttX
+Apptainer instances: where large files live, how images are built, and the
+only way anything gets deleted.
 
 Images are layered, each built FROM the previous one (Bootstrap: localimage):
 
@@ -14,6 +15,14 @@ Images are layered, each built FROM the previous one (Bootstrap: localimage):
                                  pre-build. One per instance; deleted once the
                                  instance has been validated.
 
+NuttX has one shared layer, from templates/nuttx/apptainer/:
+
+    nuttx-sim-<hash>.sif         Ubuntu 24.04 and the tools sim:nsh builds
+                                 with, plus compatibility patches for old
+                                 kernels.
+    instances/<id>.sif           + the kernel and apps at their base commits,
+                                 configured, with the test patch.
+
 All of it lives under the work root -- $EMBEDEVAL_WORK, else <run dir>/work
 with --run-dir (scripts/layout.py), else $SCRATCH/embedeval-twister, else
 work/ in the repo -- never in the repo itself. What every run reuses (the
@@ -25,16 +34,23 @@ default work root, where the shared images have always been.
 from __future__ import annotations
 
 import errno
+import json
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 
 import layout
+import nuttx_platforms
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = REPO_ROOT / "templates" / "zephyr" / "apptainer"
+NUTTX_TEMPLATES = REPO_ROOT / "templates" / "nuttx" / "apptainer"
+
+# Instance pipelines built, validated and run as Apptainer images.
+APPTAINER_PIPELINES = ("twister", "contiki-ng")
 
 
 def _default_root() -> Path:
@@ -200,13 +216,106 @@ def instance_container(meta: dict, image: Path) -> tuple[Path, Path | None]:
     return image, None
 
 
+def host_tag() -> str:
+    """Empty on an ARM64 host, "-x86_64" on an x86 one: an image is built for
+    the host's own architecture, and one shared folder can hold both."""
+    import platform
+    return "" if platform.machine() == "aarch64" else f"-{platform.machine()}"
+
+
+def require_host_arch(meta: dict) -> None:
+    """An instance whose metadata names a host architecture (host_arch, set
+    for NuttX pairs of eras the ARM64 simulator cannot run, or that validate
+    on one architecture only) is built, validated and evaluated there only."""
+    import platform
+    want = meta.get("host_arch")
+    if want and want != platform.machine():
+        raise RuntimeError(f"{meta.get('instance_id')} must run on {want} hosts "
+                           f"(this is {platform.machine()}): it validates there only")
+
+
+MYNEWT_TEMPLATES = REPO_ROOT / "templates" / "mynewt" / "apptainer"
+
+
+def mynewt_clone() -> Path | None:
+    """Local mynewt-core clone, if configured or available in candidates/."""
+    value = os.environ.get("EMBEDEVAL_MYNEWT_CLONE")
+    clone = Path(value) if value else REPO_ROOT / "candidates" / "mynewt.git"
+    return clone if clone.is_dir() else None
+
+
+def mynewt_base_image() -> Path:
+    """Return the shared Mynewt base image, fingerprinted by its recipe."""
+    import hashlib
+    h = hashlib.sha256((MYNEWT_TEMPLATES / "base.def").read_bytes())
+    return shared_path("images", f"mynewt-sim-{h.hexdigest()[:8]}{host_tag()}.sif")
+
+
+def ensure_mynewt_base_image(logdir: Path) -> Path:
+    """Build the shared Mynewt image if it does not exist yet."""
+    img = mynewt_base_image()
+    if not img.exists():
+        print(f"  building shared image {img.name} ...")
+        if not build(img, MYNEWT_TEMPLATES / "base.def", {}, logdir / f"build-{img.stem}.log"):
+            raise RuntimeError(f"could not build {img.name}")
+    return img
+
+
+def unpack_sandbox(image: Path, parent: Path | None = None) -> Path:
+    """Unpack an image to a writable sandbox for fast Mynewt builds."""
+    import tempfile
+    base = Path(tempfile.mkdtemp(prefix="embedeval-sbx-",
+                                 dir=parent or os.environ.get("EMBEDEVAL_SANDBOX_DIR") or None))
+    root = base / "root"
+    r = subprocess.run(["apptainer", "build", "--sandbox", str(root), str(image)],
+                       capture_output=True, text=True, env=build_env(base))
+    if r.returncode:
+        remove_sandbox(root)
+        raise RuntimeError(f"could not unpack {image.name}: {r.stderr.strip()[-300:]}")
+    (root / "embedeval-run").mkdir(exist_ok=True)
+    # The host's /etc/localtime is bound in: without the file to bind it on
+    # (older Contiki-NG CI images), Apptainer warns on every command.
+    localtime = root / "etc" / "localtime"
+    if not (localtime.exists() or localtime.is_symlink()):
+        localtime.touch()
+    return root
+
+
+def remove_sandbox(root: Path) -> None:
+    """Remove a sandbox created by unpack_sandbox."""
+    base = Path(root).parent
+    if not base.name.startswith("embedeval-sbx-"):
+        raise ValueError(f"refusing to delete {base}: not a sandbox folder")
+    subprocess.run(["chmod", "-R", "u+rwX", str(base)], capture_output=True)
+    shutil.rmtree(base, ignore_errors=True)
+
+
+def nuttx_base_image(sim_config: str = "sim:nsh") -> Path:
+    """The shared NuttX image. Named by a fingerprint of its recipe and of
+    the patch it carries, for the same reason as recipe_tag."""
+    import hashlib
+    h = hashlib.sha256()
+    if sim_config != "sim:nsh":
+        if not nuttx_platforms.is_qemu(sim_config):
+            raise ValueError(f"unsupported NuttX config: {sim_config}")
+        recipe = nuttx_platforms.image_recipe(nuttx_platforms.canonical(sim_config))
+        h.update(recipe.read_bytes())
+        name = "nuttx-qemu-armv8a" if recipe.stem == "nuttx-qemu" else recipe.stem   # the first image's name
+        return shared_path("images", f"{name}-{h.hexdigest()[:8]}{host_tag()}.sif")
+    for name in ("base.def", "sim_tcbinfo_arm64.patch"):
+        h.update((NUTTX_TEMPLATES / name).read_bytes())
+    return shared_path("images", f"nuttx-sim-{h.hexdigest()[:8]}{host_tag()}.sif")
+
+
 def instance_image(instance_id: str) -> Path:
     return path("images", "instances", f"{instance_id}.sif")
 
 
 def build(image: Path, definition: Path, build_args: dict, log: Path,
-          timeout_min: int = 60, attempts: int = 2) -> bool:
-    """apptainer build --fakeroot, with a time limit and a retry.
+          timeout_min: int = 60, attempts: int = 2,
+          binds: dict[Path, str] | None = None) -> bool:
+    """apptainer build --fakeroot, with a time limit and a retry. `binds`
+    are host paths %post can read, such as a local clone to check out from.
 
     The retry is for the network, not for broken recipes: an image build once
     hung for 21 minutes inside `apt-get update`. A recipe that fails the same
@@ -223,6 +332,8 @@ def build(image: Path, definition: Path, build_args: dict, log: Path,
     cmd = ["apptainer", "build", "--fakeroot", "--force"]
     for k, v in build_args.items():
         cmd += ["--build-arg", f"{k}={v}"]
+    for src, dst in (binds or {}).items():
+        cmd += ["--bind", f"{src}:{dst}:ro"]
     cmd += [str(partial), str(definition)]
     for attempt in range(1, attempts + 1):
         start = time.time()
@@ -234,6 +345,11 @@ def build(image: Path, definition: Path, build_args: dict, log: Path,
             fh.flush()
             try:
                 rc = _run_build(cmd, fh, build_env(tmp), definition.parent, timeout_min * 60)
+                if rc and I386_REFUSAL in Path(log).read_text(errors="replace"):
+                    fh.write("=== the base is a 32-bit userland: building through a sandbox\n")
+                    fh.flush()
+                    rc = _build_via_sandbox(partial, definition, build_args, fh, build_env(tmp),
+                                            tmp, timeout_min * 60)
             finally:
                 _stop(_holders(tmp))     # e.g. a detached fakeroot daemon
                 try:
@@ -248,6 +364,69 @@ def build(image: Path, definition: Path, build_args: dict, log: Path,
             partial.unlink()
         print(f"    build attempt {attempt} failed (rc={rc}); log: {log}")
     return False
+
+
+I386_REFUSAL = "image targets '386', cannot run on 'amd64'"
+
+
+def parse_definition(text: str, build_args: dict) -> dict:
+    """The parts of a localimage recipe that _build_via_sandbox needs: the base
+    image, %files pairs and the %post, %environment and %labels bodies."""
+    header, sections, current = {}, {}, None
+    for line in text.splitlines():
+        if line.startswith("%"):
+            current = line[1:].split()[0]
+            sections[current] = []
+        elif current is None:
+            if ":" in line:
+                key, value = line.split(":", 1)
+                header[key.strip()] = value.strip()
+        else:
+            sections[current].append(line)
+    base = header.get("From", "")
+    for key, value in build_args.items():
+        base = base.replace("{{ " + key + " }}", str(value))
+    files = [tuple(l.split()) for l in sections.get("files", []) if l.split()]
+    labels = dict(l.split(None, 1) for l in sections.get("labels", []) if len(l.split(None, 1)) == 2)
+    return {"base": base, "files": files, "post": "\n".join(sections.get("post", [])),
+            "environment": "\n".join(sections.get("environment", [])), "labels": labels}
+
+
+def _build_via_sandbox(partial: Path, definition: Path, build_args: dict, fh, env: dict,
+                       tmp: Path, timeout: int) -> int | str:
+    """What `apptainer build` does for a localimage recipe, for a 32-bit base:
+    Apptainer refuses to run %post (even under fakeroot) in an i386 userland
+    on amd64, but runs it as the user in a writable sandbox. %post needs no
+    root here: it only writes the checkout and files the sandbox's owner owns."""
+    spec = parse_definition(definition.read_text(), build_args)
+    rootfs = tmp / "rootfs"
+    steps = [["apptainer", "build", "--sandbox", str(rootfs), spec["base"]]]
+    rc = _run_build(steps[0], fh, env, definition.parent, timeout)
+    if rc:
+        return rc
+    for src, dst in spec["files"]:
+        target = rootfs / dst.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(definition.parent / src, target)
+    script = rootfs / "opt" / "embedeval" / ".post.sh"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(spec["post"] + "\n")
+    # --no-home: with the host's home mounted, the container's /home is a
+    # session overlay, and what %post changes under it (e.g. removing the
+    # CI image's /home/user repositories) never reaches the image.
+    rc = _run_build(["apptainer", "exec", "--no-home", "--writable", "--pwd", "/", str(rootfs),
+                     "/bin/sh", "-e", "/opt/embedeval/.post.sh"], fh, env, definition.parent, timeout)
+    script.unlink(missing_ok=True)
+    if rc:
+        return rc
+    meta = rootfs / ".singularity.d"
+    (meta / "env").mkdir(parents=True, exist_ok=True)
+    (meta / "env" / "90-environment.sh").write_text("#!/bin/sh\n" + spec["environment"] + "\n")
+    labels = meta / "labels.json"
+    known = json.loads(labels.read_text()) if labels.exists() else {}
+    labels.write_text(json.dumps({**known, **spec["labels"]}, indent=2) + "\n")
+    return _run_build(["apptainer", "build", "--force", str(partial), str(rootfs)],
+                      fh, env, definition.parent, timeout)
 
 
 def ensure_base_images(py: str, sdk: str, sdk_archive: str, logdir: Path) -> Path:
@@ -266,6 +445,115 @@ def ensure_base_images(py: str, sdk: str, sdk_archive: str, logdir: Path) -> Pat
                      logdir / f"build-{simg.stem}.log"):
             raise RuntimeError(f"could not build {simg.name}")
     return simg
+
+
+def ensure_nuttx_base_image(logdir: Path, sim_config: str = "sim:nsh") -> Path:
+    """Build the shared NuttX image if it does not exist yet."""
+    img = nuttx_base_image(sim_config)
+    if not img.exists():
+        print(f"  building shared image {img.name} ...")
+        if not build(img, nuttx_platforms.image_recipe(nuttx_platforms.canonical(sim_config)), {},
+                     logdir / f"build-{img.stem}.log"):
+            raise RuntimeError(f"could not build {img.name}")
+    return img
+
+
+def nuttx_reconfigure(overrides: dict) -> str:
+    """Shell that re-applies a NuttX pair's config overrides after the kernel fix
+    (in validation) or a patch (in evaluation).
+
+    An override whose symbol only exists once the fix is applied does not survive
+    the pre-fix configure and build, so append each one again, let olddefconfig
+    resolve its dependencies, and fail if one was still dropped. An option that
+    no Kconfig file in the tree defines (one the kernel has since removed, e.g.
+    when the feature became unconditional) is ignored with a note.
+    """
+    cmds = []
+    for name, value in sorted(overrides.items()):
+        cmds.append(f"sed -i '/^{name}=/d; /^# {name} is not set/d' .config")
+        cmds.append(f"printf '%s\\n' '{name}={value}' >> .config")
+    cmds.append("make olddefconfig")
+    for name, value in sorted(overrides.items()):
+        kept = f"! grep -q '^{name}=' .config" if value == "n" else f"grep -qx '{name}={value}' .config"
+        defined = (f"grep -rqsE --include='Kconfig*' "
+                   f"'^[[:space:]]*(menu)?config[[:space:]]+{name[len('CONFIG_'):]}[[:space:]]*$' .")
+        cmds.append(f"{{ {kept} || {{ {defined} && {{ echo 'config override dropped: {name}={value}'; "
+                    f"exit 3; }}; }} || echo 'config override ignored: {name} (no Kconfig defines it)'; }}")
+    return " && ".join(cmds)
+
+
+_I386: dict[Path, bool] = {}
+
+
+def is_i386_sif(image: Path) -> bool:
+    """Whether a SIF holds a 32-bit (i386) userland (older Contiki CI eras)."""
+    image = Path(image)
+    if image.is_dir() or image.suffix != ".sif" or not image.exists():
+        return False
+    if image not in _I386:
+        listing = subprocess.run(["apptainer", "sif", "list", str(image)], capture_output=True,
+                                 text=True).stdout
+        _I386[image] = "/386)" in listing
+    return _I386[image]
+
+
+def local_sandbox_root() -> Path:
+    """Node-local, never NFS: see runnable_image."""
+    import getpass, tempfile
+    return Path(os.environ.get("EMBEDEVAL_LOCAL_SANDBOXES")
+                or Path(tempfile.gettempdir()) / f"embedeval-sandboxes-{getpass.getuser()}")
+
+
+def local_sandbox(image: Path) -> Path:
+    import hashlib
+    st = Path(image).stat()
+    key = hashlib.sha256(f"{Path(image).resolve()}:{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:12]
+    return local_sandbox_root() / f"{Path(image).stem}-{key}"
+
+
+def runnable_image(image: Path) -> Path:
+    """The image to exec. A 32-bit userland cannot run from its SIF here: the
+    SIF is FUSE-mounted with 64-bit inode numbers, so its 32-bit stat() calls
+    fail with EOVERFLOW (the i386 JVM reports its own libjvm.so missing). Such
+    an image runs from a sandbox extracted once on node-local disk."""
+    if not is_i386_sif(image):
+        return Path(image)
+    return extract_local_sandbox(image)
+
+
+def extract_local_sandbox(image: Path) -> Path:
+    """The image's files as a node-local sandbox directory, extracted once
+    (the leak check reads every file of an image this way)."""
+    target = local_sandbox(image)
+    if (target / ".embedeval-complete").exists():
+        return target
+    import fcntl
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(target.with_suffix(".lock"), "w") as lock:
+        fcntl.lockf(lock, fcntl.LOCK_EX)
+        if not (target / ".embedeval-complete").exists():
+            partial = target.with_name(target.name + ".partial")
+            shutil.rmtree(partial, ignore_errors=True)
+            env = {**os.environ, "APPTAINER_TMPDIR": str(target.parent)}
+            r = subprocess.run(["apptainer", "build", "--sandbox", str(partial), str(image)],
+                               capture_output=True, text=True, env=env, timeout=3600)
+            if r.returncode:
+                raise RuntimeError(f"could not extract {image} to {partial}: {r.stderr[-500:]}")
+            shutil.rmtree(target, ignore_errors=True)
+            partial.rename(target)
+            (target / ".embedeval-complete").touch()
+    return target
+
+
+def remove_local_sandbox(image: Path) -> list[Path]:
+    """Delete an image's node-local sandboxes (only under local_sandbox_root)."""
+    root = local_sandbox_root().resolve()
+    gone = []
+    for d in root.glob(f"{Path(image).stem}-*") if root.is_dir() else []:
+        if d.resolve().parent == root and not d.name.endswith(".lock"):
+            shutil.rmtree(d, ignore_errors=True)
+            gone.append(d)
+    return gone
 
 
 def exec_args(image: Path, binds: dict[Path, str] | None = None,
@@ -291,18 +579,71 @@ def exec_args(image: Path, binds: dict[Path, str] | None = None,
         cmd += ["--bind", f"{src}:{dst}"]
     for k, v in (env or {}).items():
         cmd += ["--env", f"{k}={v}"]
-    return cmd + [str(image)]
+    return cmd + [str(runnable_image(image))]
+
+
+def sandbox_exec_args(sandbox: Path, binds: dict[Path, str] | None = None,
+                      env: dict | None = None, network: bool = True) -> list[str]:
+    """Build exec_args for a writable sandbox (network=False: none, as exec_args)."""
+    cmd = ["apptainer", "exec", "--containall", "--cleanenv", "--writable"]
+    if not network:
+        cmd += ["--net", "--network", "none"]
+    for src, dst in (binds or {}).items():
+        cmd += ["--bind", f"{src}:{dst}"]
+    for k, v in (env or {}).items():
+        cmd += ["--env", f"{k}={v}"]
+    return cmd + [str(sandbox)]
 
 
 # The files an instance image is built from. Their fingerprint is recorded in
 # validation.json, so a recipe changed after validation is never promoted.
 RECIPE_FILES = ("instance.def", "instance.json", "run_tests.py", "test_patch.diff")
+MYNEWT_RECIPE_FILES = ("instance.def", "run_tests.sh", "test_patch.diff", "bench.json")
 
 
-def recipe_fingerprint(instance_dir: Path) -> str:
+# Contiki-NG: instance.json stays on the host (the oracle); the image gets
+# bench.json, only what run_tests needs to run the selected units.
+CONTIKI_NG_RECIPE_FILES = (*RECIPE_FILES, "bench.json")
+
+
+def recipe_files(instance_dir: Path) -> tuple[str, ...]:
+    return CONTIKI_NG_RECIPE_FILES if (Path(instance_dir) / "bench.json").exists() else RECIPE_FILES
+
+
+def mynewt_recipe_files(instance_dir: Path) -> tuple[str, ...]:
+    """Recipe files for a Mynewt instance, including optional compatibility patches."""
+    return MYNEWT_RECIPE_FILES + tuple(name for name in ("sim_arm64.patch", "simulator_compat.diff")
+                                      if (Path(instance_dir) / name).exists())
+
+
+NUTTX_RECIPE_FILES = ("instance.def", "run_tests.sh", "test_patch.diff")
+
+
+# Run inside a container: its network interfaces, and REACHABLE if a TCP
+# connection out (to github.com's address, no DNS needed) succeeds.
+NETWORK_PROBE = ("echo interfaces: $(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ' | sort); "
+                 "timeout 5 bash -c 'exec 3<>/dev/tcp/140.82.112.3/443' 2>/dev/null && echo REACHABLE; true")
+
+
+def network_isolated(probe_output: str) -> bool:
+    """NETWORK_PROBE's output: loopback only and no connection out."""
+    m = re.search(r"^interfaces: (.*)$", probe_output, re.M)
+    return bool(m) and m[1].split() == ["lo"] and "REACHABLE" not in probe_output
+
+
+def nuttx_recipe_files(instance_dir: Path) -> tuple[str, ...]:
+    """A NuttX recipe's files, with base_patch.diff where its base carries
+    prerequisite kernel PRs."""
+    return NUTTX_RECIPE_FILES + (("base_patch.diff",)
+                                 if (Path(instance_dir) / "base_patch.diff").exists() else ())
+
+
+def recipe_fingerprint(instance_dir: Path, files: tuple[str, ...] | None = None) -> str:
+    """The sha256 of an instance's recipe files: `files`, else recipe_files()
+    (Zephyr's and RIOT's, or Contiki-NG's when there is a bench.json)."""
     import hashlib
     h = hashlib.sha256()
-    for name in RECIPE_FILES:
+    for name in files or recipe_files(instance_dir):
         h.update(name.encode() + b"\0" + (Path(instance_dir) / name).read_bytes() + b"\0")
     return h.hexdigest()
 
@@ -370,3 +711,54 @@ def remove_quietly(target: Path) -> None:
         remove(target)
     except Exception as e:
         print(f"  could not remove {target}: {type(e).__name__}: {e}", flush=True)
+
+
+CONTIKI_NG_CURRENT_IMAGE = "dcf5962b018eabbc69bbbc3d67bd74e586c605b9b367d92adc51906c0c90ff05"
+
+
+def ensure_contiki_ng_base(logdir: Path | None = None, tag: str | None = None) -> Path:
+    """The upstream CI image: the current one (or its EMBEDEVAL_CONTIKI_NG_IMAGE
+    override), or an older era image named by tag, pulled once into shared/."""
+    import platform
+    if platform.machine() not in ("x86_64", "amd64"):
+        raise RuntimeError("Contiki-NG CI image requires an x86_64 build worker")
+    tag = tag or CONTIKI_NG_CURRENT_IMAGE
+    override = os.environ.get("EMBEDEVAL_CONTIKI_NG_IMAGE") if tag == CONTIKI_NG_CURRENT_IMAGE else None
+    image = Path(override).expanduser().resolve() if override else shared_path("images", "contiki-ng-ci-dcf5962b-x86_64.sif" if tag == CONTIKI_NG_CURRENT_IMAGE
+                                                        else f"contiki-ng-ci-{tag[:9]}-x86_64.sif")
+    if image.exists():
+        return image
+    if override:
+        raise RuntimeError(f"Contiki-NG image override does not exist: {image}")
+    image.parent.mkdir(parents=True, exist_ok=True)
+    partial = image.with_suffix(".partial.sif")
+    source = f"docker://contiker/contiki-ng:{tag}"
+    logs = logdir or path("logs", "bases", "x").parent
+    logs.mkdir(parents=True, exist_ok=True)
+    with (logs / "contiki-ng-pull.log").open("w") as fh:
+        r = subprocess.run(["apptainer", "pull", "--force", str(partial), source],
+                           stdout=fh, stderr=subprocess.STDOUT, env=build_env(), timeout=2400)
+    if r.returncode:
+        raise RuntimeError("Contiki-NG CI image pull failed; inspect contiki-ng-pull.log")
+    with (logs / "contiki-ng-pull.log").open("a") as fh:
+        _amd64_sif(partial, fh)
+    partial.replace(image)
+    return image
+
+
+def _amd64_sif(sif: Path, log) -> None:
+    """Older CI images are 32-bit (i386) userlands. They run on x86_64, but
+    Apptainer refuses to build on an image whose SIF says '386'; repack such
+    an image through a sandbox so its SIF records amd64. Files are unchanged."""
+    listing = subprocess.run(["apptainer", "sif", "list", str(sif)], capture_output=True, text=True).stdout
+    if "/386)" not in listing:
+        return
+    import tempfile
+    env = build_env()
+    with tempfile.TemporaryDirectory(dir=env["APPTAINER_TMPDIR"]) as tmp:
+        sandbox, repacked = Path(tmp) / "rootfs", Path(tmp) / "repacked.sif"
+        for cmd in (["apptainer", "build", "--sandbox", str(sandbox), str(sif)],
+                    ["apptainer", "build", str(repacked), str(sandbox)]):
+            if subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, timeout=3600).returncode:
+                raise RuntimeError(f"repacking the i386 image {sif.name} failed; see the pull log")
+        shutil.move(str(repacked), str(sif))

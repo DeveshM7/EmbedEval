@@ -35,8 +35,8 @@ def targets(instance_id: str) -> list[Path]:
     _, pr = instances.split_instance(instance_id)
     root = au.work_root()
     found = [au.instance_image(instance_id), root / "dryrun" / pr]
-    found += sorted((root / "runs").glob(f"{instance_id}-*"))
-    found += sorted((root / "runs").glob(f"agent-{instance_id}-*"))   # agent overlays
+    found += sorted((root / "runs").glob(f"{instance_id}-[0-9]*"))
+    found += sorted((root / "runs").glob(f"agent-{instance_id}-[0-9]*"))   # agent overlays
     return [t for t in found if t.exists()]
 
 
@@ -53,6 +53,9 @@ def main() -> None:
     p.add_argument("--dry-run", action="store_true", help="list what would be removed")
     args = p.parse_args()
     for iid in args.instance:
+        if not args.dry_run:            # a 32-bit image's node-local copy (au.runnable_image)
+            for d in au.remove_local_sandbox(au.instance_image(iid)):
+                print(f"{iid}: removed node-local sandbox {d}")
         found = targets(iid)
         if not found:
             print(f"{iid}: nothing to remove")
