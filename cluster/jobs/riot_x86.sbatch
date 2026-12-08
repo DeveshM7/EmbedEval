@@ -9,7 +9,7 @@
 # RIOT's x86 stages, across the nodes given (sbatch -N, RIOT_RUN, RIOT_STAGES):
 #
 #     sbatch -N 6 --export=NONE,RIOT_RUN=<run folder>,RIOT_STAGES="select check" \
-#         -o <run folder>/logs/%x-%j.out cluster/templates/riot_x86.sbatch
+#         -o <run folder>/logs/%x-%j.out cluster/jobs/riot_x86.sbatch
 #
 # Stages: select, check, instance. Each node works on its share of the PRs, in its own
 # work folder. A stage can be run again: what has a record is skipped, so a job that ran

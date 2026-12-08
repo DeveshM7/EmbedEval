@@ -11,7 +11,7 @@
 # Evaluate one model on the Zephyr instances, across the Spark nodes given:
 #
 #     sbatch -N 10 --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_zephyr.sbatch
+#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_zephyr.sbatch
 #
 # Each node serves the model and runs EVAL_AGENTS agents against it
 # (scripts/eval_zephyr_node.sh); every node takes PRs from one shared queue.

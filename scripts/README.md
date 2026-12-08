@@ -2,7 +2,7 @@
 
 Every script, grouped by what it is for. Each one's header comment says how to run it.
 Run them from the repository root (`python scripts/<name>.py ...`); the `.sh` files that
-run on cluster nodes are started by the job files in `cluster/templates/`, not by hand.
+run on cluster nodes are started by the job files in `cluster/jobs/`, not by hand.
 
 ## Shared helpers
 
@@ -36,7 +36,7 @@ Decide whether a PR makes a fair problem, pick its tests and write the problem s
 |---|---|
 | `triage_prs.py` | Zephyr triage with a served open-weight model, scored against a gold set |
 | `riot_triage.py` | RIOT triage: reject poor tasks, tag fix or feature, write the statement |
-| `riot_llm_node.sh` | one node of RIOT's triage job (`cluster/templates/riot_llm.sbatch`) |
+| `riot_llm_node.sh` | one node of RIOT's triage job (`cluster/jobs/riot_llm.sbatch`) |
 | `riot_apply_triage.py` | the last RIOT steps: put the verdicts into the instances, publish the accepted ones |
 | `triage_nuttx_prs.py` | NuttX triage, scored against its gold set |
 | `nuttx_config.py`, `nuttx_config_probe.py` | the effective configuration of a proposed NuttX pair (the probe runs inside the image) |
@@ -69,13 +69,13 @@ Decide whether a PR makes a fair problem, pick its tests and write the problem s
 | Script | What it does |
 |---|---|
 | `verify_statements.py` | check and repair the problem statements (is each one specified well enough?) |
-| `verify_statements_node.sh` | one node of that job (`cluster/templates/verify_statements.sbatch`) |
+| `verify_statements_node.sh` | one node of that job (`cluster/jobs/verify_statements.sbatch`) |
 | `verify_prompts/` | the prompts the checking model gets |
 | `nuttx_statement.py` | write or recheck a NuttX instance's statement with the served model |
 
 ## 5. Evaluating models on the cluster
 
-Started by the job files in `cluster/templates/` (see `docs/running_on_scholar.md`, section 13).
+Started by the job files in `cluster/jobs/` (see `docs/running_on_scholar.md`, section 13).
 
 | Script | Job file | What it does |
 |---|---|---|

@@ -2,7 +2,7 @@
 # One cpu node of a Contiki-NG evaluation: wait for the model servers on the Spark
 # nodes, check them, then run EVAL_AGENTS workers (harness/eval_worker.py) per
 # server against them until the work, or the job's time, runs out. Started by
-# cluster/templates/eval_contiki_ng.sbatch (component 1), one per node.
+# cluster/jobs/eval_contiki_ng.sbatch (component 1), one per node.
 #
 #     bash scripts/eval_contiki_ng_agents.sh <model> <stop-at epoch seconds> <servers>
 #

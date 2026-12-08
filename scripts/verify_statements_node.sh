@@ -1,7 +1,7 @@
 #!/bin/bash
 # One Spark node of the statement verification (scripts/verify_statements.py): serve the
 # model here, then review this node's share of the tasks. Started by
-# cluster/templates/verify_statements.sbatch, one per node.
+# cluster/jobs/verify_statements.sbatch, one per node.
 #
 #     bash scripts/verify_statements_node.sh
 #

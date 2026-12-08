@@ -206,10 +206,10 @@ It takes **two submissions**, one per architecture, with the same
 ```bash
 # the 18 aarch64 instances, on the Spark nodes themselves
 sbatch -N 10 --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_nuttx.sbatch
+    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_nuttx.sbatch
 # the 11 x86_64 instances: servers on Spark, agents on the cpu partition
 sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_nuttx_x86.sbatch
+    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_nuttx_x86.sbatch
 ```
 
 An instance is taken only by the job of its architecture (`host_arch`), so the

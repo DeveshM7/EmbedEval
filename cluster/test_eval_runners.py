@@ -380,9 +380,9 @@ class Images(Scratch):
 
 # (new file, the main file it is a copy of)
 PAIRS = [
-    ("cluster/templates/eval_nuttx.sbatch", "cluster/templates/eval_zephyr.sbatch"),
+    ("cluster/jobs/eval_nuttx.sbatch", "cluster/jobs/eval_zephyr.sbatch"),
     ("scripts/eval_nuttx_node.sh", "scripts/eval_zephyr_node.sh"),
-    *[(f"cluster/templates/eval_{p}.sbatch", "cluster/templates/eval_riot.sbatch")
+    *[(f"cluster/jobs/eval_{p}.sbatch", "cluster/jobs/eval_riot.sbatch")
       for p in ("mynewt", "contiki_ng", "nuttx_x86")],
     *[(f"scripts/eval_{p}_{k}.sh", f"scripts/eval_riot_{k}.sh")
       for p in ("mynewt", "contiki_ng", "nuttx_x86") for k in ("server", "agents")],
@@ -393,7 +393,7 @@ EXTRA = {"EMBEDEVAL_NUTTX_CLONE", "EMBEDEVAL_NUTTX_APPS_CLONE", "EMBEDEVAL_MYNEW
 # main's settings that its multi-node runners have and its single-node RIOT runner lacks:
 # servers over several nodes, how long to wait for a server, and the hang watchdog
 MULTI = {"EVAL_NODES_PER_SERVER", "EVAL_SERVER_WAIT_MIN", "EVAL_HANG_MIN"}
-MULTI_MAIN = ("cluster/templates/eval_riot_multi.sbatch", "scripts/eval_zephyr_group.sh",
+MULTI_MAIN = ("cluster/jobs/eval_riot_multi.sbatch", "scripts/eval_zephyr_group.sh",
               "scripts/eval_riot_remote.sh")
 DEFAULT = re.compile(r"\$\{(\w+):-([^}]*)\}")
 PROJECT_NAMES = re.compile(r"zephyr|riot|nuttx_x86|nuttx|mynewt|contiki_ng|contiki-ng")
@@ -468,10 +468,10 @@ class RunnersFollowMain(unittest.TestCase):
                     self.assertIn(line.strip(), text, f"{new} lacks {main}'s line: {line.strip()}")
 
     def test_the_architecture_each_runner_names_is_the_one_its_node_has(self):
-        arch = {"cluster/templates/eval_nuttx.sbatch": "aarch64", "scripts/eval_nuttx_node.sh": "aarch64",
+        arch = {"cluster/jobs/eval_nuttx.sbatch": "aarch64", "scripts/eval_nuttx_node.sh": "aarch64",
                 **{f"{k}/eval_{p}{s}": "x86_64"
                    for p in ("mynewt", "contiki_ng", "nuttx_x86")
-                   for k, s in (("cluster/templates", ".sbatch"), ("scripts", "_agents.sh"))}}
+                   for k, s in (("cluster/jobs", ".sbatch"), ("scripts", "_agents.sh"))}}
         for rel, want in arch.items():
             text = self.read(rel)
             found = set(re.findall(r"--arch (\w+)", text))
@@ -534,7 +534,7 @@ esac
 
 
 class ContikiNgLayout(unittest.TestCase):
-    """cluster/templates/eval_contiki_ng.sbatch and its server script, run with fake Slurm commands."""
+    """cluster/jobs/eval_contiki_ng.sbatch and its server script, run with fake Slurm commands."""
 
     MODEL = "minimax-m25-nvfp4-thinkfix"
 
@@ -561,7 +561,7 @@ class ContikiNgLayout(unittest.TestCase):
         self.fake.mkdir()
         slurm = {"SLURM_JOB_NUM_NODES_HET_GROUP_0": str(spark_nodes), "SLURM_JOB_NUM_NODES_HET_GROUP_1": "1",
                  "SLURM_CPUS_PER_TASK_HET_GROUP_1": "16", "SLURM_JOB_PARTITION": "spark-batch", "FAKE_LEFT": "3"}
-        return subprocess.run(["bash", str(REPO / "cluster/templates/eval_contiki_ng.sbatch")],
+        return subprocess.run(["bash", str(REPO / "cluster/jobs/eval_contiki_ng.sbatch")],
                               env={**self.env, **slurm, **env}, capture_output=True, text=True)
 
     def servers_given_to_agents(self) -> int:

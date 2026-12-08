@@ -247,8 +247,8 @@ equal the run's steps.
   errors; move their folders aside so they restart fresh rather than using up their second attempt.
 - **Resubmission:** our jobs resubmit themselves while problems are left; set `EVAL_MAX_JOBS=1` when you would
   rather decide each follow-up yourself, and size a follow-up to the problems left.
-- Our job files for all of this (`cluster/templates/eval_zephyr_multi.sbatch`, `eval_zephyr_het.sbatch`,
-  `scripts/eval_zephyr_group.sh`, and for RIOT `cluster/templates/eval_riot_multi.sbatch` with
+- Our job files for all of this (`cluster/jobs/eval_zephyr_multi.sbatch`, `eval_zephyr_het.sbatch`,
+  `scripts/eval_zephyr_group.sh`, and for RIOT `cluster/jobs/eval_riot_multi.sbatch` with
   `scripts/eval_riot_remote.sh`) are on `main`.
 
 ## 6. What to expect, to check your set-up

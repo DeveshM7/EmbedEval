@@ -13,7 +13,7 @@
 # reviews its share of the tasks (prepared first with `verify_statements.py prepare`).
 #
 #     sbatch -N 19 --export=NONE -o /scratch/scholar/$USER/embedeval/verify/logs/%x-%j.out \
-#         cluster/templates/verify_statements.sbatch
+#         cluster/jobs/verify_statements.sbatch
 #
 # A cut-off job leaves every finished call's result in place; the job submits itself
 # again while tasks are left, up to VERIFY_MAX_JOBS (3) jobs. Then run

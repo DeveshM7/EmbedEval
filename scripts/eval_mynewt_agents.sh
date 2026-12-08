@@ -2,7 +2,7 @@
 # One cpu node of a Mynewt evaluation: wait for the model servers on the Spark
 # nodes, check them, then run EVAL_AGENTS workers (harness/eval_worker.py) per
 # server against them until the work, or the job's time, runs out. Started by
-# cluster/templates/eval_mynewt.sbatch (component 1), one per node.
+# cluster/jobs/eval_mynewt.sbatch (component 1), one per node.
 #
 #     bash scripts/eval_mynewt_agents.sh <model> <stop-at epoch seconds> <servers>
 #

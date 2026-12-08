@@ -1,5 +1,5 @@
 #!/bin/bash
-# One cpu node of cluster/templates/eval_riot_multi.sbatch: RIOT agents (x86) against model
+# One cpu node of cluster/jobs/eval_riot_multi.sbatch: RIOT agents (x86) against model
 # servers on GB10 nodes, each served by a group of nodes (scripts/eval_zephyr_group.sh with
 # EVAL_SERVE_ONLY=1; one node or several per server).
 #

@@ -280,12 +280,12 @@ On Scholar, campaigns and revalidations run through `cluster/` (triage on
 Spark, validation on the x86 `cpu` partition):
 [docs/running_on_scholar.md, section 11](running_on_scholar.md#11-mynewt-runs).
 Evaluating a model on the 61 instances is one `sbatch`
-of `cluster/templates/eval_mynewt.sbatch` (a model server on Spark, the agents
+of `cluster/jobs/eval_mynewt.sbatch` (a model server on Spark, the agents
 on `cpu`; [section 13](running_on_scholar.md#13-evaluating-on-the-cluster)):
 
 ```bash
 sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_mynewt.sbatch
+    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_mynewt.sbatch
 ```
 
 The [Mynewt triage document](mynewt_triage.md) is the triage model's
@@ -348,7 +348,7 @@ python harness/evaluate_patches.py --instance nuttx__nuttx-11889-a2327 --model <
   about two.
 - **Evaluating a model** on the 29 instances takes two `sbatch` submissions
   with the same `EVAL_MODEL`, one per architecture
-  (`cluster/templates/eval_nuttx.sbatch` for the 18 aarch64 instances,
+  (`cluster/jobs/eval_nuttx.sbatch` for the 18 aarch64 instances,
   `eval_nuttx_x86.sbatch` for the 11 x86_64 ones); see
   [docs/nuttx_pr_workflow.md](nuttx_pr_workflow.md#evaluating-a-model).
   The six Docker instances in `docker/instances/` are not part of it.
@@ -375,7 +375,7 @@ python harness/evaluate_patches.py --instance contiki-ng__contiki-ng-3246 --mode
 `cluster/`
 ([docs/running_on_scholar.md, section 12](running_on_scholar.md#12-contiki-ng-runs)),
 and evaluating a model on the 37 instances is one `sbatch` of
-`cluster/templates/eval_contiki_ng.sbatch`
+`cluster/jobs/eval_contiki_ng.sbatch`
 ([section 13](running_on_scholar.md#13-evaluating-on-the-cluster)).
 The [Contiki-NG triage document](contiki_ng_triage.md) is the triage
 model's instructions.
@@ -385,7 +385,7 @@ model's instructions.
 ## Evaluating on the cluster
 
 On Scholar a model is evaluated on a whole project with one `sbatch` of a
-runner template, `cluster/templates/eval_<project>.sbatch` (NuttX has two,
+job file, `cluster/jobs/eval_<project>.sbatch` (NuttX has two,
 `eval_nuttx.sbatch` and `eval_nuttx_x86.sbatch`), whose header comment lists
 its settings. Every project runs under the same rules: 250 steps and 120
 minutes per run, no network, a repository with exactly one commit of history,
@@ -416,8 +416,9 @@ harness/            run.py, evaluate_patches.py, paths.py, projects.py,
                     apptainer_env.py (Zephyr agent environment), eval_worker.py,
                     results.py, hidden_tests.py (the cluster evaluation)
 cluster/            the pipeline on Scholar: config, setup.py, prepare.py,
-                    submit.py, node_worker.py, report.py, the job templates;
-                    templates/eval_*.sbatch are the evaluation runners
+                    submit.py, node_worker.py, report.py; templates/ holds the
+                    job templates submit.py fills in, jobs/ the job files you
+                    submit yourself (jobs/eval_*.sbatch: the evaluations)
 docs/               running_on_scholar.md (using the pipeline),
                     pipeline_internals.md (how it works), pr_triage.md (the
                     model's triage instructions; contiki_ng_triage.md for

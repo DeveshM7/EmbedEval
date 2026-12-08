@@ -1,7 +1,7 @@
 #!/bin/bash
 # One Spark node of a NuttX evaluation of the aarch64 instances: serve the model here, then run
 # EVAL_AGENTS workers (harness/eval_worker.py) against it until the work, or
-# the job's time, runs out. Started by cluster/templates/eval_nuttx.sbatch,
+# the job's time, runs out. Started by cluster/jobs/eval_nuttx.sbatch,
 # one per node.
 #
 #     bash scripts/eval_nuttx_node.sh <model> <stop-at epoch seconds>
@@ -16,7 +16,7 @@
 #   EVAL_MAX_MODEL_LEN  context (the profile's max_model_len, else 262144)
 #   EVAL_INSTANCES    file of instance ids (default: every NuttX instance; this
 #                     node takes those that run on aarch64, the others stay to
-#                     do for cluster/templates/eval_nuttx_x86.sbatch)
+#                     do for cluster/jobs/eval_nuttx_x86.sbatch)
 #   EVAL_MARGIN       minutes before the end after which no new PR is taken (60)
 #   EVAL_TIME_LIMIT   minutes per run before it is stopped (120); keep EVAL_MARGIN above it
 #   EVAL_KEEP_IMAGES  1: keep instance images after grading (default: remove).

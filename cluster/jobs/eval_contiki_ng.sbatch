@@ -31,13 +31,13 @@
 #                server, 4 cores each (scripts/eval_contiki_ng_agents.sh)
 #
 #     sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 -o $SCRATCH/embedeval/eval/logs/%x-%j.out \
-#         cluster/templates/eval_contiki_ng.sbatch
+#         cluster/jobs/eval_contiki_ng.sbatch
 #
 # Sizes on the command line, one part per component, separated by ":" (the
 # defaults: 1 Spark node, 1 cpu node with 16 cores = 4 agents):
 #
 #     sbatch --export=NONE,EVAL_MODEL=... -N 3 : -N 1 -c 48 --export=NONE,EVAL_MODEL=... \
-#         -o ... cluster/templates/eval_contiki_ng.sbatch
+#         -o ... cluster/jobs/eval_contiki_ng.sbatch
 #
 # -N of the Spark part is servers x EVAL_NODES_PER_SERVER (else the job stops at
 # once and is not resubmitted). The four evaluation models, with the agents per
@@ -47,9 +47,9 @@
 # GLM server (4 cores per agent on the cpu side):
 #
 #     sbatch --export=NONE,EVAL_MODEL=gpt-oss-120b,EVAL_AGENTS=3 -N 2 : -N 1 -c 24 \
-#         --export=NONE,EVAL_MODEL=gpt-oss-120b,EVAL_AGENTS=3 -o ... cluster/templates/eval_contiki_ng.sbatch
+#         --export=NONE,EVAL_MODEL=gpt-oss-120b,EVAL_AGENTS=3 -o ... cluster/jobs/eval_contiki_ng.sbatch
 #     sbatch --export=NONE,EVAL_MODEL=glm-46-nvfp4,EVAL_AGENTS=3 -N 3 : -N 1 -c 12 \
-#         --export=NONE,EVAL_MODEL=glm-46-nvfp4,EVAL_AGENTS=3 -o ... cluster/templates/eval_contiki_ng.sbatch
+#         --export=NONE,EVAL_MODEL=glm-46-nvfp4,EVAL_AGENTS=3 -o ... cluster/jobs/eval_contiki_ng.sbatch
 #
 # On spark-interactive (76 nodes, but a job gets at most 60 GB and 20 cores of each) a model
 # needs about twice the nodes, at a lower GPU memory share. Give the Spark part
@@ -62,7 +62,7 @@
 #     sbatch -p spark-interactive --mem-per-cpu=6000M --cpus-per-task=10 -N 12 -x "scholar-k[054,055]" \
 #         --export=NONE,EVAL_MODEL=minimax-m25-nvfp4-thinkfix,EVAL_AGENTS=2,EVAL_NODES_PER_SERVER=6,EVAL_GPU_MEMORY=0.42 \
 #         : -N 1 -c 16 --export=NONE,EVAL_MODEL=minimax-m25-nvfp4-thinkfix,EVAL_AGENTS=2,EVAL_NODES_PER_SERVER=6,EVAL_GPU_MEMORY=0.42 \
-#         -o ... cluster/templates/eval_contiki_ng.sbatch
+#         -o ... cluster/jobs/eval_contiki_ng.sbatch
 #
 # Give each cpu node 4 x EVAL_AGENTS x (servers it takes) cores; server k goes
 # to cpu node k mod (cpu nodes). Settings, in --export (repeat them after ":"):
@@ -80,7 +80,7 @@
 # Before any agent starts, the cpu side sends each server one request, checks
 # that a request without the key is refused and that an agent container cannot
 # reach the server; if any check fails, the job stops with the reason. The
-# rest works as cluster/templates/eval_zephyr.sbatch: one shared PR queue, no
+# rest works as cluster/jobs/eval_zephyr.sbatch: one shared PR queue, no
 # new PR in the last EVAL_MARGIN minutes, and the job submits itself again while PRs
 # are left. Submit from the repository.
 set -u

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The last steps of a RIOT run, after the LLM stage (cluster/templates/riot_llm.sbatch):
+The last steps of a RIOT run, after the LLM stage (cluster/jobs/riot_llm.sbatch):
 put its verdicts into the instances, then publish the accepted ones.
 
     python scripts/riot_apply_triage.py --run-dir DIR apply [--drop-unjudged]

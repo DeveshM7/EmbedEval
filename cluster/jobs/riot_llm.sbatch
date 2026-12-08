@@ -12,7 +12,7 @@
 #
 #     .venv/bin/python scripts/riot_triage.py --run-dir <run folder> enrich   # first, needs gh
 #     sbatch -N 2 --export=NONE,RIOT_RUN=<run folder> \
-#         -o <run folder>/logs/%x-%j.out cluster/templates/riot_llm.sbatch
+#         -o <run folder>/logs/%x-%j.out cluster/jobs/riot_llm.sbatch
 #
 # It judges the valid instances (<run folder>/llm/prs.txt, written on the first run). Each
 # node serves the model itself (scripts/riot_llm_node.sh) and takes its share of the PRs.

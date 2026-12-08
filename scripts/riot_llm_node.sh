@@ -1,7 +1,7 @@
 #!/bin/bash
 # One Spark node of RIOT's LLM stage: serve the model here, then judge this node's share of
 # <run folder>/llm/prs.txt with scripts/riot_triage.py. Started by
-# cluster/templates/riot_llm.sbatch, one per node; also runs as is in a Spark desktop job
+# cluster/jobs/riot_llm.sbatch, one per node; also runs as is in a Spark desktop job
 # (RIOT_SHARE=I/N picks a share; the default is this node's share of the job's nodes).
 #
 #     bash scripts/riot_llm_node.sh <run folder>

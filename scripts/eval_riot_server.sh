@@ -1,7 +1,7 @@
 #!/bin/bash
 # One Spark node of a RIOT evaluation: serve the model on the cluster network
 # for the agents on the cpu nodes, until the job stops it. Started by
-# cluster/templates/eval_riot.sbatch (component 0), one per node.
+# cluster/jobs/eval_riot.sbatch (component 0), one per node.
 #
 #     bash scripts/eval_riot_server.sh <model>
 #

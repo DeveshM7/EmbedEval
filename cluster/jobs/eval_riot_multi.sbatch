@@ -34,7 +34,7 @@
 #
 #     sbatch -N 6 --export=NONE,EVAL_MODEL=gpt-oss-120b,EVAL_AGENTS=3,EVAL_INSTANCES=$PWD/eval-sets/riot.txt \
 #         : -N 2 -c 48 --export=NONE,EVAL_MODEL=gpt-oss-120b,EVAL_AGENTS=3,EVAL_INSTANCES=$PWD/eval-sets/riot.txt \
-#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_riot_multi.sbatch
+#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_riot_multi.sbatch
 #
 # Give each cpu node 4 x EVAL_AGENTS x (groups it takes) cores. Settings, in --export (repeat
 # them after ":"): EVAL_MODEL, EVAL_AGENTS (3), EVAL_NODES_PER_SERVER, EVAL_GPU_MEMORY (0.80;

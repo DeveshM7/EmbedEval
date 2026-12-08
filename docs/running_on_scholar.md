@@ -817,17 +817,17 @@ What differs from Zephyr:
 ## 13. Evaluating on the cluster
 
 An evaluation runs one model on every instance of one project and grades each
-patch. It is one `sbatch` of a runner template, not a phase of `submit.py`;
+patch. It is one `sbatch` of a job file in `cluster/jobs/`, not a phase of `submit.py`;
 every project has its own runner, and all follow the same rules.
 
 | Project | Runner | Shape | Instances |
 |---|---|---|---|
-| Zephyr | `cluster/templates/eval_zephyr.sbatch` | `spark-batch` nodes (`-N`), each serves the model and runs its agents (`scripts/eval_zephyr_node.sh`) | every one |
-| RIOT | `cluster/templates/eval_riot.sbatch` | one heterogeneous job: model servers on `spark-batch`, agents on `cpu` (`scripts/eval_riot_server.sh`, `eval_riot_agents.sh`) | every one |
-| Mynewt | `cluster/templates/eval_mynewt.sbatch` | heterogeneous, as RIOT (`scripts/eval_mynewt_server.sh`, `eval_mynewt_agents.sh`) | 61, all x86_64 |
-| NuttX, aarch64 | `cluster/templates/eval_nuttx.sbatch` | `spark-batch` nodes, as Zephyr (`scripts/eval_nuttx_node.sh`) | 18 |
-| NuttX, x86_64 | `cluster/templates/eval_nuttx_x86.sbatch` | heterogeneous, as RIOT (`scripts/eval_nuttx_x86_server.sh`, `eval_nuttx_x86_agents.sh`) | 11 |
-| Contiki-NG | `cluster/templates/eval_contiki_ng.sbatch` | heterogeneous, as RIOT (`scripts/eval_contiki_ng_server.sh`, `eval_contiki_ng_agents.sh`) | 38, all x86_64 |
+| Zephyr | `cluster/jobs/eval_zephyr.sbatch` | `spark-batch` nodes (`-N`), each serves the model and runs its agents (`scripts/eval_zephyr_node.sh`) | every one |
+| RIOT | `cluster/jobs/eval_riot.sbatch` | one heterogeneous job: model servers on `spark-batch`, agents on `cpu` (`scripts/eval_riot_server.sh`, `eval_riot_agents.sh`) | every one |
+| Mynewt | `cluster/jobs/eval_mynewt.sbatch` | heterogeneous, as RIOT (`scripts/eval_mynewt_server.sh`, `eval_mynewt_agents.sh`) | 61, all x86_64 |
+| NuttX, aarch64 | `cluster/jobs/eval_nuttx.sbatch` | `spark-batch` nodes, as Zephyr (`scripts/eval_nuttx_node.sh`) | 18 |
+| NuttX, x86_64 | `cluster/jobs/eval_nuttx_x86.sbatch` | heterogeneous, as RIOT (`scripts/eval_nuttx_x86_server.sh`, `eval_nuttx_x86_agents.sh`) | 11 |
+| Contiki-NG | `cluster/jobs/eval_contiki_ng.sbatch` | heterogeneous, as RIOT (`scripts/eval_contiki_ng_server.sh`, `eval_contiki_ng_agents.sh`) | 38, all x86_64 |
 
 The header comment of each template is the reference for its command line and
 settings. Submit from the repository, with `--export=NONE` and the model:
@@ -835,15 +835,15 @@ settings. Submit from the repository, with `--export=NONE` and the model:
 ```bash
 # Zephyr, NuttX aarch64: one node serves the model and runs the agents; -N nodes
 sbatch -N 10 --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_nuttx.sbatch
+    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_nuttx.sbatch
 
 # RIOT, Mynewt, NuttX x86_64, Contiki-NG: one server and one cpu node (4 agents)
 sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_mynewt.sbatch
+    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_mynewt.sbatch
 
 # more of each: sizes per component, separated by ":" (3 servers, 1 cpu node of 48 cores)
 sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 -N 3 : -N 1 -c 48 --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_mynewt.sbatch
+    -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_mynewt.sbatch
 ```
 
 A heterogeneous job counts as one job against the account's limit. The Spark
@@ -882,11 +882,11 @@ Nodes scholar-k054 and scholar-k055 froze in main's runs: exclude them with
 L=$SCRATCH/embedeval/eval/logs/%x-%j.out
 I=(-p spark-interactive --mem-per-cpu=6000M --cpus-per-task=10 -x "scholar-k[054,055]")
 E=NONE,EVAL_MODEL=minimax-m25-nvfp4-thinkfix,EVAL_AGENTS=2,EVAL_NODES_PER_SERVER=6,EVAL_GPU_MEMORY=0.42
-sbatch "${I[@]}" -N 12 --export=$E : -N 1 -c 16 --export=$E -o $L cluster/templates/eval_contiki_ng.sbatch
+sbatch "${I[@]}" -N 12 --export=$E : -N 1 -c 16 --export=$E -o $L cluster/jobs/eval_contiki_ng.sbatch
 E=NONE,EVAL_MODEL=minimax-m2,EVAL_AGENTS=2,EVAL_NODES_PER_SERVER=8,EVAL_GPU_MEMORY=0.38
-sbatch "${I[@]}" -N 16 --export=$E : -N 1 -c 16 --export=$E -o $L cluster/templates/eval_contiki_ng.sbatch
+sbatch "${I[@]}" -N 16 --export=$E : -N 1 -c 16 --export=$E -o $L cluster/jobs/eval_contiki_ng.sbatch
 E=NONE,EVAL_MODEL=glm-46-nvfp4,EVAL_AGENTS=3,EVAL_NODES_PER_SERVER=10,EVAL_GPU_MEMORY=0.38
-sbatch "${I[@]}" -N 20 --export=$E : -N 1 -c 24 --export=$E -o $L cluster/templates/eval_contiki_ng.sbatch
+sbatch "${I[@]}" -N 20 --export=$E : -N 1 -c 24 --export=$E -o $L cluster/jobs/eval_contiki_ng.sbatch
 ```
 
 Settings go in `--export` (repeat them after `:` for a heterogeneous job):

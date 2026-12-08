@@ -1,5 +1,5 @@
 #!/bin/bash
-# One node of cluster/templates/eval_zephyr_multi.sbatch: a Zephyr evaluation of a model that
+# One node of cluster/jobs/eval_zephyr_multi.sbatch: a Zephyr evaluation of a model that
 # needs several nodes per server (the profile's "nodes", e.g. 2 for MiniMax M2.5).
 #
 # The job's nodes form groups of that many nodes, in node order; each group serves the model
@@ -47,7 +47,7 @@ fi
 MASTER=${HOSTS[$(( G * NN ))]}
 # this node's agents: k = RANK, RANK + NN, ... below AGENTS
 MINE=(); for (( k = RANK; k < AGENTS; k += NN )); do MINE+=($k); done
-# EVAL_SERVE_ONLY=1 (cluster/templates/eval_riot_multi.sbatch): serve the model for agents
+# EVAL_SERVE_ONLY=1 (cluster/jobs/eval_riot_multi.sbatch): serve the model for agents
 # elsewhere (RIOT's, on x86 cpu nodes) and run none here; serve until $S/agents.done.
 [ "${EVAL_SERVE_ONLY:-0}" = 1 ] && MINE=()
 

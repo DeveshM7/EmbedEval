@@ -16,7 +16,7 @@
 # of the profile's nodes; extra nodes stay idle.
 #
 #     sbatch -N 10 --export=NONE,EVAL_MODEL=minimax-m25-nvfp4,EVAL_AGENTS=2,EVAL_INSTANCES=$PWD/eval-sets/zephyr.txt \
-#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_zephyr_multi.sbatch
+#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_zephyr_multi.sbatch
 #
 # Results: <eval dir>/<model>/zephyr/<PR>/. Settings go in --export: EVAL_AGENTS (per server, 2),
 # EVAL_GPU_MEMORY (0.80), EVAL_MAX_MODEL_LEN, EVAL_INSTANCES, EVAL_KEEP_IMAGES, EVAL_MAX_JOBS (6),

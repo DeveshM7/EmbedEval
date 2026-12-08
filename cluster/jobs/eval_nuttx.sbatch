@@ -10,11 +10,11 @@
 #
 # Evaluate one model on the NuttX instances that run on aarch64 (host_arch
 # aarch64: 18 of the 29), across the Spark nodes given. The 11 that run on x86
-# only are taken by cluster/templates/eval_nuttx_x86.sbatch and stay to do until
+# only are taken by cluster/jobs/eval_nuttx_x86.sbatch and stay to do until
 # that job has run:
 #
 #     sbatch -N 10 --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
-#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_nuttx.sbatch
+#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_nuttx.sbatch
 #
 # Each node serves the model and runs EVAL_AGENTS agents against it
 # (scripts/eval_nuttx_node.sh); every node takes PRs from one shared queue.

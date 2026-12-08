@@ -25,7 +25,7 @@
 # from one shared queue.
 #
 #     sbatch -N 8 : -N 54 --export=NONE,EVAL_MODEL=minimax-m25-nvfp4,EVAL_AGENTS=2,EVAL_I_NODES_PER_SERVER=6,EVAL_INSTANCES=$PWD/eval-sets/zephyr.txt \
-#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/templates/eval_zephyr_het.sbatch
+#         -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_zephyr_het.sbatch
 #
 # (MiniMax M2.5, NVFP4: 6 interactive nodes per server, ~22 GB of weights each; tested
 # 2026-11-16.) Other settings as eval_zephyr_multi.sbatch. The job submits itself again, with
@@ -89,11 +89,11 @@ print(json.load(open('triage/models.json'))[run.LOCAL_MODELS[paths.resolve_model
                 -o "$EVAL/logs/zephyr/%x-%j.out" "$EVAL/logs/zephyr/eval_zephyr_het.sbatch"
         elif [ "$NB2" -gt 0 ]; then
             env $UNSET sbatch -p spark-batch -N "$NB2" -t "$LIMIT" --export="$X" \
-                -o "$EVAL/logs/zephyr/%x-%j.out" cluster/templates/eval_zephyr_multi.sbatch
+                -o "$EVAL/logs/zephyr/%x-%j.out" cluster/jobs/eval_zephyr_multi.sbatch
         elif [ "$NI2" -gt 0 ]; then
             env $UNSET sbatch -p spark-interactive -N "$NI2" -t "$LIMIT" --mem=60000M --cpus-per-task=10 \
                 --export="$X,EVAL_NODES_PER_SERVER=$INN,EVAL_GPU_MEMORY=${EVAL_I_GPU_MEMORY:-0.42}" \
-                -o "$EVAL/logs/zephyr/%x-%j.out" cluster/templates/eval_zephyr_multi.sbatch
+                -o "$EVAL/logs/zephyr/%x-%j.out" cluster/jobs/eval_zephyr_multi.sbatch
         fi
         exit 0
     fi

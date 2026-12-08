@@ -27,13 +27,13 @@
 #                server, 4 cores each (scripts/eval_riot_agents.sh)
 #
 #     sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 -o $SCRATCH/embedeval/eval/logs/%x-%j.out \
-#         cluster/templates/eval_riot.sbatch
+#         cluster/jobs/eval_riot.sbatch
 #
 # Sizes on the command line, one part per component, separated by ":" (the
 # defaults: 1 server, 1 cpu node with 16 cores = 4 agents):
 #
 #     sbatch --export=NONE,EVAL_MODEL=... -N 3 : -N 1 -c 48 --export=NONE,EVAL_MODEL=... \
-#         -o ... cluster/templates/eval_riot.sbatch
+#         -o ... cluster/jobs/eval_riot.sbatch
 #
 # Give each cpu node 4 x EVAL_AGENTS x (servers it takes) cores; server k goes
 # to cpu node k mod (cpu nodes). Settings, in --export (repeat them after ":"):
@@ -47,7 +47,7 @@
 # Before any agent starts, the cpu side sends each server one request, checks
 # that a request without the key is refused and that an agent container cannot
 # reach the server; if any check fails, the job stops with the reason. The
-# rest works as cluster/templates/eval_zephyr.sbatch: one shared PR queue, no
+# rest works as cluster/jobs/eval_zephyr.sbatch: one shared PR queue, no
 # new PR in the last EVAL_MARGIN minutes, and the job submits itself again while PRs
 # are left. Submit from the repository.
 set -u

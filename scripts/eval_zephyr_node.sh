@@ -1,7 +1,7 @@
 #!/bin/bash
 # One Spark node of a Zephyr evaluation: serve the model here, then run
 # EVAL_AGENTS workers (harness/eval_worker.py) against it until the work, or
-# the job's time, runs out. Started by cluster/templates/eval_zephyr.sbatch,
+# the job's time, runs out. Started by cluster/jobs/eval_zephyr.sbatch,
 # one per node.
 #
 #     bash scripts/eval_zephyr_node.sh <model> <stop-at epoch seconds>
