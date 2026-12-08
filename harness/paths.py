@@ -21,9 +21,8 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import layout  # noqa: E402  (first: reads --run-dir; see scripts/layout.py)
 from layout import show  # noqa: E402,F401
 
-# Where instance directories are read from: the validated twister-pipeline
-# Zephyr instances in apptainer/instances/ and NuttX ones in
-# apptainer/instances/nuttx/ (written there only by
+# Where instance directories are read from: the validated instances, one
+# folder per project, apptainer/instances/<project>/ (written there only by
 # scripts/promote_instance.py), then the Docker instances in docker/instances/.
 # EMBEDEVAL_INSTANCES_DIR replaces both -- e.g. generated/, so a freshly
 # generated instance can be built and validated before it is promoted, and
@@ -33,10 +32,8 @@ from layout import show  # noqa: E402,F401
 _override = os.environ.get("EMBEDEVAL_INSTANCES_DIR")
 INSTANCE_ROOTS = ([Path(_override) if Path(_override).is_absolute() else REPO_ROOT / _override]
                   if _override else [layout.generated()] if layout.run_dir()
-                  else [REPO_ROOT / "apptainer" / "instances",
-                        REPO_ROOT / "apptainer" / "instances" / "mynewt",
-                        REPO_ROOT / "apptainer" / "instances" / "nuttx",
-                        REPO_ROOT / "apptainer" / "instances" / "contiki-ng",
+                  else [*(REPO_ROOT / "apptainer" / "instances" / p
+                          for p in ("zephyr", "riot", "nuttx", "mynewt", "contiki-ng")),
                         REPO_ROOT / "docker" / "instances"])
 #
 # Agent runs and their grades go to one folder per run,
@@ -161,6 +158,9 @@ def instance_dir(instance_id: str) -> Path:
     for root in INSTANCE_ROOTS:
         if (root / instance_id / "metadata.json").exists():
             return root / instance_id
+    if not _override and not layout.run_dir():
+        # not there yet: where its project's instances go
+        return REPO_ROOT / "apptainer" / "instances" / split_instance(instance_id)[0] / instance_id
     return INSTANCE_ROOTS[0] / instance_id
 
 

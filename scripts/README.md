@@ -59,7 +59,7 @@ Decide whether a PR makes a fair problem, pick its tests and write the problem s
 | `validate_instance.py` | the instance's tests must fail before the fix and pass with it |
 | `nuttx_leakcheck.py`, `mynewt_leakcheck.py`, `contiki_ng_leakcheck.py` | check that an image holds nothing of the fix or of later history |
 | `mynewt_network.py` | network isolation for Mynewt containers |
-| `promote_instance.py` | move a validated instance into `apptainer/instances/` |
+| `promote_instance.py` | move a validated instance into `apptainer/instances/<project>/` |
 | `cleanup_instance.py` | free the space a validated Zephyr instance used |
 | `registry.py` | publish validated images to the container registry, and pull them |
 | `zephyr_gitlayer.py` | a Zephyr instance's one-commit git layer, which hides the project's later history |

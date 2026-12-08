@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
 Promote validated Zephyr, Mynewt, NuttX and Contiki-NG instances from
-generated/ to apptainer/instances/ (Mynewt: apptainer/instances/mynewt/; NuttX:
-apptainer/instances/nuttx/; Contiki-NG: apptainer/instances/contiki-ng/).
+generated/ to apptainer/instances/<project>/ (e.g. apptainer/instances/zephyr/).
 
     python scripts/promote_instance.py zephyr__zephyr-65697
     python scripts/promote_instance.py --all            # every valid one in generated/
@@ -129,7 +128,7 @@ def promote(instance_id: str, source: Path = GENERATED,
     missing = [f for f in files if not (src / f).exists()]
     if missing:
         return False, f"missing {', '.join(missing)}"
-    dst = (DEST / project if project in ("mynewt", "nuttx", "contiki-ng") else DEST) / instance_id
+    dst = DEST / project / instance_id
     dst.mkdir(parents=True, exist_ok=True)
     for f in files:
         shutil.copy2(src / f, dst / f)

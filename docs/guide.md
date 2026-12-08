@@ -96,7 +96,7 @@ python harness/evaluate_patches.py --instance nuttx__nuttx-11889-a2327 --model q
 ```
 
 Zephyr (Apptainer): the same three steps. The instances are read from
-`apptainer/instances/`, and the image is built from the recipe there:
+`apptainer/instances/zephyr/`, and the image is built from the recipe there:
 
 ```bash
 python scripts/build_instances.py --instance zephyr__zephyr-65697
@@ -174,7 +174,7 @@ plus `validation.json`):
 | `run_tests.sh` | installed as `run_tests`; exits 0 pass, 1 fail, 2 timeout |
 | `metadata.json` | commits, problem statement, expected failing tests |
 
-A Zephyr instance under `apptainer/instances/` holds an Apptainer recipe
+A Zephyr instance under `apptainer/instances/zephyr/` holds an Apptainer recipe
 instead: `instance.def`, `instance.json` (board, scenario, twister options),
 `run_tests.py` (runs twister for that one scenario and reports every test),
 `test_patch.diff`, `metadata.json`, and `validation.json` -- the record that
@@ -247,7 +247,7 @@ python scripts/twister_pipeline.py --pr <pr>... --verdicts <dir>       # generat
   layered on shared Python and SDK images for its era, then checks that
   `run_tests` fails as built and passes with the upstream fix. Work happens in
   `generated/` (not in git).
-- **promote** copies a valid instance to `apptainer/instances/`, the committed
+- **promote** copies a valid instance to `apptainer/instances/zephyr/`, the committed
   benchmark that evaluation runs on.
 
 Builds and runs need a node where Apptainer can build; on Scholar, inside a
@@ -431,9 +431,9 @@ scripts/            Zephyr pipeline: filter_candidates.py, zephyr_env.py,
 templates/zephyr/   Apptainer recipes, run_tests, lookup tables
 docker/bases/       Docker base images (NuttX, RIOT)
 docker/instances/   the six Docker NuttX instances (not part of the evaluation)
-apptainer/instances/  validated Zephyr and RIOT instances: the benchmark (recipes;
-                    images are built from them); nuttx/, mynewt/ and contiki-ng/
-                    hold those projects' validated instances
+apptainer/instances/  the benchmark: validated instances (recipes; images are
+                    built from them), one folder per project: zephyr/, riot/,
+                    nuttx/, mynewt/ and contiki-ng/
 generated/          Zephyr instances being generated and validated (not in git)
 outputs/            local agent runs and grades
 results/            the full evaluation: every run's grade, record and patch; report.md, charts

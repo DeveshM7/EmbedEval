@@ -107,7 +107,7 @@ job: [docs/running_on_scholar.md](docs/running_on_scholar.md).
 | [`harness/`](harness/) | running agents and grading them (`run.py`, `evaluate_patches.py`, `hidden_tests.py`) |
 | [`scripts/`](scripts/) | building, validating and publishing problems; compiling the results |
 | [`cluster/`](cluster/) | the pipeline and the evaluation jobs on Scholar |
-| [`apptainer/instances/`](apptainer/instances/) | the problems: one folder each, with its recipe, tests, metadata and validation record |
+| [`apptainer/instances/`](apptainer/instances/) | the problems, one folder per project (`zephyr/`, `riot/`, `nuttx/`, `mynewt/`, `contiki-ng/`) and one folder per problem in it, with its recipe, tests, metadata and validation record |
 | [`triage/`](triage/) | model profiles (`models.json`) and the triage reference sets |
 | [`eval-sets/`](eval-sets/) | the evaluated problems, their reference-fix sizes and the SWE-bench Verified scores |
 | [`results/`](results/) | the full evaluation's results |

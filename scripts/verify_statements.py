@@ -276,16 +276,20 @@ def shorten(text: str, limit: int) -> tuple[str, bool]:
 
 
 def prepare(only: list[str] | None, source: Path) -> None:
-    """`source`: the folder holding the instance folders (default apptainer/instances; for
+    """`source`: the folder holding the instance folders, directly or in per-project folders
+    (default apptainer/instances; for
     another project's branch, that branch's folder, e.g. in a git worktree)."""
     (WORK / "tasks").mkdir(parents=True, exist_ok=True)
-    ids = sorted(d.name for d in source.iterdir()
-                 if (d / "metadata.json").exists() and d.name.split("__")[0] in CLONES)
+    # the instance folders in `source`, or in its zephyr/ and riot/ folders (apptainer/instances/;
+    # the other projects check their statements with their own tools)
+    found = {d.name: d for root in (source, source / "zephyr", source / "riot") if root.is_dir()
+             for d in root.iterdir() if (d / "metadata.json").exists() and d.name.split("__")[0] in CLONES}
+    ids = sorted(found)
     if only:
         ids = [i for i in ids if i in only]
     bad = []
     for n, iid in enumerate(ids, 1):
-        d = source / iid
+        d = found[iid]
         meta = json.loads((d / "metadata.json").read_text())
         tests = (d / "test_patch.diff").read_text(errors="replace")
         try:
@@ -585,7 +589,7 @@ def report(final: dict) -> None:
 def folder_of(iid: str) -> Path:
     """The instance's folder: where `prepare` found it (recorded in its task file)."""
     t = json.loads((WORK / "tasks" / f"{iid}.json").read_text())
-    return Path(t["folder"]) if t.get("folder") else INSTANCES / iid
+    return Path(t["folder"]) if t.get("folder") else INSTANCES / iid.split("__")[0] / iid
 
 
 def r_orig(iid: str) -> str:

@@ -15,7 +15,7 @@ Per PR, in order, stopping at the first stage that rejects it:
     4. generate        the instance recipe, into generated/
     5. build           the Apptainer image
     6. validate        run_tests fails as built, passes with the upstream fix
-    7. promote         a valid instance is copied to apptainer/instances/, the
+    7. promote         a valid instance is copied to apptainer/instances/zephyr/, the
                        committed benchmark (scripts/promote_instance.py)
     8. clean up        the image and other per-instance files, once validated
                        (unless --keep); recipe, report and logs stay

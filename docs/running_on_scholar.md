@@ -581,21 +581,21 @@ R=$SCRATCH/embedeval/runs/2025-09
 ```
 
 ```
-  [ok  ] zephyr__zephyr-65697: promoted to apptainer/instances/zephyr__zephyr-65697
+  [ok  ] zephyr__zephyr-65697: promoted to apptainer/instances/zephyr/zephyr__zephyr-65697
   [skip] zephyr__zephyr-43405: invalid: nothing ran: ...
 
   1/2 promoted
 ```
 
 Promotion copies the recipe files, `metadata.json` and `validation.json`
-into `apptainer/instances/<id>/` (NuttX: `apptainer/instances/nuttx/<id>/`); `validation.json` carries `published`
+into `apptainer/instances/<project>/<id>/`; `validation.json` carries `published`
 (where the image is in the registry, and its sha256) when it was pushed. It refuses an instance that is not VALID,
 or whose recipe -- `instance.def`, `instance.json`, `run_tests.py`,
 `test_patch.diff` -- changed after it was validated; that needs validating
 again. The problem statement in `metadata.json` is not part of the recipe,
 so you can improve its wording by hand before promoting.
 
-Promoting an id that is already in `apptainer/instances/` replaces it
+Promoting an id that is already in `apptainer/instances/<project>/` replaces it
 (another run of the same PR, say); check `git diff` before committing.
 Commit the new folders yourself.
 
