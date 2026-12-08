@@ -390,8 +390,11 @@ PAIRS = [
 # settings a project's runner adds to main's
 EXTRA = {"EMBEDEVAL_NUTTX_CLONE", "EMBEDEVAL_NUTTX_APPS_CLONE", "EMBEDEVAL_MYNEWT_CLONE",
          "EMBEDEVAL_CONTIKI_NG_IMAGE", "EMBEDEVAL_WORK", "EMBEDEVAL_SANDBOX_DIR", "TMPDIR"}
-# main's settings that its multi-node runner has and its single-node RIOT runner lacks
-MULTI, MULTI_MAIN = {"EVAL_NODES_PER_SERVER"}, "cluster/templates/eval_riot_multi.sbatch"
+# main's settings that its multi-node runners have and its single-node RIOT runner lacks:
+# servers over several nodes, how long to wait for a server, and the hang watchdog
+MULTI = {"EVAL_NODES_PER_SERVER", "EVAL_SERVER_WAIT_MIN", "EVAL_HANG_MIN"}
+MULTI_MAIN = ("cluster/templates/eval_riot_multi.sbatch", "scripts/eval_zephyr_group.sh",
+              "scripts/eval_riot_remote.sh")
 DEFAULT = re.compile(r"\$\{(\w+):-([^}]*)\}")
 PROJECT_NAMES = re.compile(r"zephyr|riot|nuttx_x86|nuttx|mynewt|contiki_ng|contiki-ng")
 
@@ -427,7 +430,8 @@ class RunnersFollowMain(unittest.TestCase):
                     self.assertEqual(mine[name], value, f"{new}: {name}")
             for name in set(mine) - set(theirs):
                 if name in MULTI:
-                    self.assertIn(name, defaults(self.read(MULTI_MAIN)), f"{new}: {name} is not main's")
+                    main_multi = {k for m in MULTI_MAIN for k in defaults(self.read(m))}
+                    self.assertIn(name, main_multi, f"{new}: {name} is not main's")
                 else:
                     self.assertIn(name, EXTRA, f"{new} has a setting main's {main} lacks: {name}")
 

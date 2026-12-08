@@ -13,7 +13,7 @@
 #   EVAL_AGENTS       workers on this node, = sequences the server takes (4)
 #   EVAL_GPU_MEMORY   share of GPU memory for the server (0.70: the node's
 #                     builds and QEMU need the rest of its 120 GB)
-#   EVAL_MAX_MODEL_LEN  context (262144)
+#   EVAL_MAX_MODEL_LEN  context (the profile's max_model_len, else 262144)
 #   EVAL_INSTANCES    file of instance ids (default: every NuttX instance; this
 #                     node takes those that run on aarch64, the others stay to
 #                     do for cluster/templates/eval_nuttx_x86.sbatch)
@@ -42,7 +42,8 @@ print(run.LOCAL_MODELS[paths.resolve_model(sys.argv[1])])" "$MODEL") \
     || { log "no server profile for model $MODEL (harness/run.py LOCAL_MODELS)"; exit 1; }
 
 export GPU_MEMORY=${EVAL_GPU_MEMORY:-0.70} MAX_NUM_SEQS=$AGENTS
-export MAX_MODEL_LEN=${EVAL_MAX_MODEL_LEN:-262144}
+# the profile's max_model_len (262144 if none) unless EVAL_MAX_MODEL_LEN is given
+[ -n "${EVAL_MAX_MODEL_LEN:-}" ] && export MAX_MODEL_LEN=$EVAL_MAX_MODEL_LEN
 # a copy of the warm compile cache for this node, so the server starts without compiling
 SHARED=${EMBEDEVAL_SHARED:-/scratch/scholar/$USER/embedeval/shared}
 export EMBEDEVAL_VLLM_CACHE=$LOGS/vllm-cache-node$I
