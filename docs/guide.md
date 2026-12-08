@@ -25,11 +25,12 @@ How to set up, build, validate and run EmbedEval, project by project. The
 
 | | |
 |---|---|
-| Python | 3.11 (tested) |
+| Python | 3.13 (the full evaluation ran on 3.13.13); packages in `requirements.txt` |
 | Docker | only for the six older Docker NuttX instances (`docker/instances/`, not part of the evaluation): running, ~40 GB free |
 | Apptainer | every project: 1.2+ with rootless `--fakeroot` builds; ~9 GB of shared images plus 2–5 GB per instance while it is built. With `cluster/`, all under `$SCRATCH/embedeval/`; scripts run on their own use `$EMBEDEVAL_WORK` (default `$SCRATCH/embedeval-twister`) |
 | git | for cloning upstream repos during validation |
-| API key | for whichever model you run |
+| gh (GitHub CLI) | for fetching and enriching pull requests in the pipeline |
+| API key | for a hosted model; the locally served ones need a vLLM server instead (`scripts/serve_triage_model.sh`) |
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
