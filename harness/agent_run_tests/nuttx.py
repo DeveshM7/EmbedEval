@@ -22,6 +22,7 @@ Exit status:
     2  timed out (a hang or an infinite loop in your change)
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -90,6 +91,19 @@ def not_run(names, tests):
     return missing
 
 
+def stale_binary():
+    """True when a library in staging/ is newer than /testbed/nuttx."""
+    binary = os.path.join(TESTBED, "nuttx")
+    if not os.path.exists(binary):
+        return False
+    built = os.path.getmtime(binary)
+    for root, _, files in os.walk(os.path.join(TESTBED, "staging")):
+        for f in files:
+            if f.endswith(".a") and os.path.getmtime(os.path.join(root, f)) > built:
+                return True
+    return False
+
+
 def run(cmd, **kw):
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
 
@@ -104,6 +118,14 @@ def main():
               "ostest test names can be given.".format(" ".join(bad)))
         return 1
     build = run("make -j$(nproc)", shell=True, cwd=TESTBED)
+    if build.returncode == 0 and stale_binary():
+        # An incremental make recompiles a changed library (staging/libc.a,
+        # libapps.a, ...) but does not relink the binary: the sim's link rule does
+        # not depend on the libraries. Without this the agent's changes would never
+        # reach the tests. (Grading and validation build from scratch.)
+        print("run_tests: libraries are newer than /testbed/nuttx; relinking it")
+        os.remove(os.path.join(TESTBED, "nuttx"))
+        build = run("make -j$(nproc)", shell=True, cwd=TESTBED)
     if build.returncode != 0:
         print("\n".join(build.stdout.decode(errors="replace").splitlines()[-40:]))
         print("==> run_tests: BUILD FAILED")

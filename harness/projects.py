@@ -198,9 +198,10 @@ def config_for(meta: dict) -> dict:
                 "extra_warnings": _RIOT_LAYER_WARNINGS}
     if meta["project"] == "nuttx" and meta.get("runtime") == "apptainer":
         # A cold native compile plus ostest took up to five minutes in local
-        # validation, hence the longer command limit.
+        # validation. 900 s, the other projects' limit, as in the NuttX runs in
+        # results/ (tag nuttx-eval-2026-11-23).
         return {**config("nuttx"), "runtime": "apptainer", "orientation": _NUTTX_APPTAINER,
-                "extra_warnings": _NUTTX_APPTAINER_WARNINGS, "command_timeout": 600}
+                "extra_warnings": _NUTTX_APPTAINER_WARNINGS, "command_timeout": 900}
     if meta["project"] == "zephyr" and meta.get("pipeline") != "twister":
         raise ValueError(f"{meta.get('instance_id')}: not a twister-pipeline instance. "
                          "Zephyr instances are run from generated/ "

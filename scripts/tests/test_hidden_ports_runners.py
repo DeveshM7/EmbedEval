@@ -70,6 +70,43 @@ class NuttxRunnerTest(unittest.TestCase):
         self.assertEqual(self.m.not_run(["SEMAPHORE", "getopt", "user_main: cond test"], tests), [])
         self.assertEqual(self.m.not_run(["wqueue", "mutex"], tests), ["wqueue"])
 
+    def _testbed(self, library_newer):
+        import os
+        d = Path(tempfile.mkdtemp())
+        (d / "staging").mkdir()
+        (d / "nuttx").write_text("binary")
+        (d / "staging" / "libc.a").write_text("lib")
+        t = os.path.getmtime(d / "nuttx")
+        os.utime(d / "staging" / "libc.a", (t + 10, t + 10) if library_newer else (t - 10, t - 10))
+        return d
+
+    def test_stale_binary(self):
+        with patch.object(self.m, "TESTBED", str(self._testbed(library_newer=True))):
+            self.assertTrue(self.m.stale_binary())
+        with patch.object(self.m, "TESTBED", str(self._testbed(library_newer=False))):
+            self.assertFalse(self.m.stale_binary())
+
+    def test_relinks_a_stale_binary(self):
+        for newer, makes in ((True, 2), (False, 1)):
+            d = self._testbed(library_newer=newer)
+            calls = []
+
+            def fake_run(cmd, **kw):
+                calls.append(cmd)
+                if isinstance(cmd, str) and cmd.startswith("make") and not (d / "nuttx").exists():
+                    (d / "nuttx").write_text("relinked")
+                return type("R", (), {"returncode": 0, "stdout": b""})()
+
+            out = io.StringIO()
+            with patch.object(self.m, "TESTBED", str(d)), patch.object(self.m, "run", fake_run), \
+                    patch.object(sys, "argv", ["run_tests", "--build-only"]), redirect_stdout(out):
+                rc = self.m.main()
+            self.assertEqual(rc, 0)
+            self.assertEqual(sum(isinstance(c, str) and c.startswith("make") for c in calls), makes)
+            self.assertEqual("relinking it" in out.getvalue(), newer)
+            if newer:
+                self.assertEqual((d / "nuttx").read_text(), "relinked")
+
 
 class MynewtRunnerTest(unittest.TestCase):
     def setUp(self):
