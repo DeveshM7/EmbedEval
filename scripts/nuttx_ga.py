@@ -37,12 +37,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GA = ROOT / "triage" / "ga"
 INDIVIDUALS = GA / "individuals"
-GOLD = ROOT / "triage" / "nuttx_apps_gold.json"
+GOLD = ROOT / "triage" / "gold" / "nuttx.json"
 HOST = "scholar.rcac.purdue.edu"
 REMOTE = "/scratch/scholar/zhan5136/ga"
 RESULTS = "/scratch/scholar/zhan5136/phase1-results/ga"
 PATH_FIX = 'export PATH=$(printf "%s" "$PATH" | tr ":" "\\n" | grep -v "^/apps/cent7" | paste -sd: -);'
-CODE_PATHS = ["scripts", "templates", "harness", "docs", "triage/prompts", "triage/nuttx_apps_gold.json",
+CODE_PATHS = ["scripts", "templates", "harness", "docs", "triage/prompts", "triage/gold/nuttx.json",
               "triage/models.json", "requirements.txt"]
 # File names every NuttX change touches; naming them says nothing about a case.
 GENERIC_FILES = {"Makefile", "CMakeLists.txt", "Kconfig", "ostest_main.c", "ostest.h",
@@ -182,7 +182,7 @@ def ship(sha: str) -> None:
         stage = Path(tmp) / "stage"
         stage.mkdir()
         subprocess.run(["tar", "-xf", str(tar), "-C", str(stage)], check=True)
-        (stage / "triage" / "prompts" / "nuttx_apps_triage.md").write_text(
+        (stage / "triage" / "prompts" / "nuttx.md").write_text(
             (INDIVIDUALS / sha / "nuttx_apps_triage.md").read_text())
         (stage / "triage" / "models.json").write_text(json.dumps(models, indent=2))
         (stage / "ga_individual.json").write_text((INDIVIDUALS / sha / "spec.json").read_text())

@@ -25,7 +25,7 @@ At scale, the same steps run as the cluster pipeline on Scholar (below).
 
 The model gets one merged apps PR that changes `testing/ostest/` (189 of
 them, from `candidates/nuttx/apps_merged_file_scan.json`), classifies it and
-finds the kernel PRs itself. The prompt is `triage/prompts/nuttx_apps_triage.md`.
+finds the kernel PRs itself. The prompt is `triage/prompts/nuttx.md`.
 
 Its tools read either repository at the apps PR's base or head, a kernel
 PR's base or head, any commit, or the default branch as of a date;
@@ -45,7 +45,7 @@ medium pairs carry the generator fields and go to generation and
 validation; low ones are only recorded. A run writes `pairs.jsonl`, one line
 per pair, and `qemu_leads.jsonl` for pairs that need a QEMU board.
 
-The gold `triage/nuttx_apps_gold.json` is partial: per apps PR a kind,
+The gold `triage/gold/nuttx.json` is partial: per apps PR a kind,
 `must_find` (known valid pairs, required at high or medium) and
 `must_not_propose` (known wrong pairs, forbidden at high or medium). Other
 proposals are unknown: not penalized, listed in the scorecard for
@@ -60,7 +60,7 @@ each individual is the base prompt (`triage/ga/base_prompt.md`) plus named
 rules from `triage/ga/rules.json` and knob settings, stored with its prompt
 under `triage/ga/individuals/<sha>/`. The winner, `68660ee811` (13/13 on the
 gold in two of three repeats), is the prompt the 189-PR run used and the one
-in `triage/prompts/nuttx_apps_triage.md`. The cluster pipeline can also run a frozen
+in `triage/prompts/nuttx.md`. The cluster pipeline can also run a frozen
 snapshot of an individual through `nuttx.individual` in its config.
 
 ## Generate and validate
@@ -96,7 +96,7 @@ the benchmark with `scripts/promote_instance.py` (into
 
 ### Reviewed recipes
 
-The hand-reviewed recipes in `triage/nuttx_reviewed/`, one pair per file,
+The hand-reviewed recipes in `triage/reviewed/nuttx/`, one pair per file,
 generated the first Docker instances (retired on 2026-11-08: their images
 held both repositories' full history, and each pair is an Apptainer instance
 in `apptainer/instances/nuttx/` now):

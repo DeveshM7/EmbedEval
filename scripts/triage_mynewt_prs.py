@@ -11,7 +11,7 @@ One call triages ONE merged PR that changes a unit-test package: the model
 classifies it (fix_with_test, feature_with_test, test_only_detects_earlier_fix,
 maintenance, needs_hw), finds the production change its test detects (in the
 same PR, or earlier in history for a test-only PR) and returns generator-ready
-fields (triage/prompts/mynewt_triage.md). Records are the enriched PRs in
+fields (triage/prompts/mynewt.md). Records are the enriched PRs in
 candidates/mynewt/enriched/<pr>.json (the files generate_instance.py reads).
 
 Environment: MYNEWT_CLONE (bare mynewt-core clone the tools read; on Scholar
@@ -37,8 +37,8 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
-PROMPT = ROOT / "triage" / "prompts" / "mynewt_triage.md"
-GOLD = ROOT / "triage" / "mynewt_gold.json"
+PROMPT = ROOT / "triage" / "prompts" / "mynewt.md"
+GOLD = ROOT / "triage" / "gold" / "mynewt.json"
 MODELS = ROOT / "triage" / "models.json"
 RUNS = Path(os.environ.get("EMBEDEVAL_MYNEWT_RUNS") or ROOT / "triage" / "mynewt_runs")
 ENRICHED = Path(os.environ.get("MYNEWT_ENRICHED") or ROOT / "candidates" / "mynewt" / "enriched")
@@ -322,7 +322,7 @@ def check_names(field: str, names, sources: str, required: bool) -> list[str]:
 
 
 def check_verdict(verdict: dict | None, case: str, record: dict) -> list[str]:
-    """Schema of triage/prompts/mynewt_triage.md plus every check generate_instance.py
+    """Schema of triage/prompts/mynewt.md plus every check generate_instance.py
     would otherwise fail on, each with the exact change to make."""
     if verdict is None:
         return ["reply must contain exactly one JSON object and nothing else"]

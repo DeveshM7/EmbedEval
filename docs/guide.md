@@ -244,7 +244,7 @@ python scripts/twister_pipeline.py --pr <pr>... --verdicts <dir>       # generat
   Python, SDK and twister options of its era (`scripts/zephyr_env.py`).
 - **dry run** asks twister's own filters which pairs can run, in seconds,
   with no SDK or modules. A PR with no runnable pair is rejected before triage.
-- **triage** (`triage/prompts/pr_triage.md`) picks one selected pair, writes the problem
+- **triage** (`triage/prompts/zephyr.md`) picks one selected pair, writes the problem
   statement and the test lists.
 - **generate → build → validate** turns a verdict into an Apptainer image
   layered on shared Python and SDK images for its era, then checks that
@@ -291,7 +291,7 @@ sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
     -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_mynewt.sbatch
 ```
 
-The [Mynewt triage document](../triage/prompts/mynewt_triage.md) is the triage model's
+The [Mynewt triage document](../triage/prompts/mynewt.md) is the triage model's
 instructions. Validation records baseline diagnostics, then requires a failure
 attributable to the selected production change and a pass with that change
 applied; runtime, compile, configuration and dependency failures have separate
@@ -380,7 +380,7 @@ python harness/evaluate_patches.py --instance contiki-ng__contiki-ng-3246 --mode
 and evaluating a model on the 37 instances is one `sbatch` of
 `cluster/jobs/eval_contiki_ng.sbatch`
 ([evaluation.md](evaluation.md)).
-The [Contiki-NG triage document](../triage/prompts/contiki_ng_triage.md) is the triage
+The [Contiki-NG triage document](../triage/prompts/contiki-ng.md) is the triage
 model's instructions.
 
 ---
@@ -424,8 +424,8 @@ cluster/            the pipeline on Scholar: config, setup.py, prepare.py,
                     submit yourself (jobs/eval_*.sbatch: the evaluations)
 docs/               the documentation (docs/README.md lists it)
 triage/             models.json (model profiles), prompts/ (the triage model's
-                    instructions, one per project), the gold sets (gold.json is
-                    Zephyr's), NuttX: ga/ (prompt tuning), nuttx_reviewed/
+                    instructions), gold/ (the gold sets), reviewed/ (hand-
+                    reviewed recipes), ga/ (NuttX prompt tuning); per project
 scripts/            Zephyr pipeline: filter_candidates.py, zephyr_env.py,
                     dry_run.py, triage_prs.py, generate_instance.py,
                     build_instances.py, validate_instance.py, twister_pipeline.py, ...

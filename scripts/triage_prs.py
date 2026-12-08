@@ -12,7 +12,7 @@ over vLLM's OpenAI-compatible API, so nothing here is specific to one model:
 --profile names an entry in triage/models.json, which carries the sampling
 settings its model card recommends.
 
-For each PR the model gets triage/prompts/pr_triage.md as its instructions and the whole
+For each PR the model gets triage/prompts/zephyr.md as its instructions and the whole
 enriched record (scripts/filter_candidates.py enrich) as the first message,
 including the pre-change source the PR modifies and our boards' files at its
 base commit. Every record so far is under 85K tokens, far inside the context
@@ -24,7 +24,7 @@ full pass of the model's thinking, which is where the time goes on this
 hardware. After MAX_TOOL_ROUNDS the model is told to answer and the request is
 sent without tools, so a PR always ends with a verdict rather than an error.
 
-The verdict is checked by code before it is accepted: the fields pr_triage.md
+The verdict is checked by code before it is accepted: the fields the prompt
 requires, a board/scenario pair the twister dry run selected
 (scripts/dry_run.py), and fail_to_pass names that actually appear in the
 suite's sources. A failed check goes back to the model with the reason,
@@ -34,8 +34,8 @@ Each run writes to its own directory and never overwrites another:
 
     triage/runs/<YYYY-MM-DD_HHMM>_<profile>/
         manifest.json       model, sampling, git commit, prompt hash, PR list
-        pr_triage.md        the exact instructions used
-        <pr>.json           the verdict, in pr_triage.md's format
+        zephyr.md           the exact instructions used (contiki-ng.md for Contiki-NG)
+        <pr>.json           the verdict, in the prompt's format
         <pr>.trace.json     every message, the model's reasoning, tool calls
                             and their results, token counts, timings
         scorecard.md/.json  written by `eval`
@@ -63,7 +63,7 @@ from generate_instance import ensure_clone  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENRICHED = layout.enriched()
-INSTRUCTIONS = REPO_ROOT / "triage" / "prompts" / "pr_triage.md"
+INSTRUCTIONS = REPO_ROOT / "triage" / "prompts" / "zephyr.md"
 
 
 def instruction_text():
@@ -72,7 +72,7 @@ def instruction_text():
 TRIAGE = REPO_ROOT / "triage"
 RUNS = layout.triage_runs()
 
-# Board names pr_triage.md allows. native_sim_64 is the pre-2024 spelling of
+# Board names the Zephyr prompt (triage/prompts/zephyr.md) allows. native_sim_64 is the pre-2024 spelling of
 # native_sim/native/64; the hand-built instances use both.
 DRYRUN = layout.dryrun()
 # Spellings of one board across Zephyr's history, for comparing with gold.
@@ -428,7 +428,7 @@ def check_pair(v: dict, rec: dict) -> list[str]:
 
 
 def check_verdict(v: dict | None, rec: dict) -> list[str]:
-    """What pr_triage.md requires, checked mechanically. Judgement is not
+    """What the prompt (triage/prompts/zephyr.md) requires, checked mechanically. Judgement is not
     second-guessed here -- only form, and names that must exist."""
     if v is None:
         return ["the reply is not a JSON object"]
@@ -497,9 +497,9 @@ def check_verdict_contiki_ng(v, rec):
     return check_verdict(v, rec)
 
 PROJECTS = {
-    "contiki-ng": {"instructions": "triage/prompts/contiki_ng_triage.md", "enriched": contiki_ng_enriched,
+    "contiki-ng": {"instructions": "triage/prompts/contiki-ng.md", "enriched": contiki_ng_enriched,
                    "clone": layout.contiki_ng_clone, "render": render_record_contiki_ng, "check": check_verdict_contiki_ng},
-    "zephyr": {"instructions": "triage/prompts/pr_triage.md", "enriched": layout.enriched,
+    "zephyr": {"instructions": "triage/prompts/zephyr.md", "enriched": layout.enriched,
                "clone": ensure_clone, "render": render_record, "check": check_verdict},
 }
 PROJECT = "zephyr"
@@ -833,10 +833,10 @@ def cmd_statement(args) -> None:
 
 
 def gold_file() -> dict:
-    name = {"zephyr": "gold.json", "contiki-ng": "gold-contiki-ng.json"}.get(PROJECT)
-    if name is None:
+    path = TRIAGE / "gold" / f"{PROJECT}.json"
+    if PROJECT not in ("zephyr", "contiki-ng") or not path.exists():
         raise ValueError(f"no gold set for {PROJECT}")
-    return json.loads((TRIAGE / name).read_text())
+    return json.loads(path.read_text())
 
 
 def load_gold() -> dict[int, str]:
@@ -854,7 +854,7 @@ def gold_stage(pr: int) -> str:
 
 def secondary(pr: int, v: dict) -> str:
     """Accepted gold PRs only: the verdict's pair and tests against what the
-    validated instance proved (gold.json `expected`). Reported, never scored:
+    validated instance proved (triage/gold/zephyr.json `expected`). Reported, never scored:
     another selected pair may validate too, so a different pair is shown as
     such, not as wrong."""
     exp = ((gold_file()["accept"].get(str(pr)) or {}).get("expected"))

@@ -424,7 +424,7 @@ $SCRATCH/embedeval/runs/<name>/
 ├── triage/<pr>.json         the verdict: accept/reject, the pair, problem statement, tests
 ├── triage/<pr>.trace.json   the model's whole conversation: reasoning, tool calls, timings
 ├── triage/manifest-*.json,  one pair per triage call: model, settings, code commit, and
-│   triage/pr_triage-*.md    the exact instructions the model was given
+│   triage/zephyr-*.md       the exact instructions the model was given (contiki-ng-*.md for Contiki-NG)
 ├── validate/                a verdict moved to another board for a retry (rare, 7.2)
 ├── instances/zephyr__zephyr-<pr>/
 │   ├── instance.def         the image recipe
@@ -510,13 +510,13 @@ The `INVALID` details:
 
 ### 7.3 Comparing with the gold set
 
-`triage/gold.json` lists PRs whose right answer is known: 8 that make
+`triage/gold/zephyr.json` lists PRs whose right answer is known: 8 that make
 valid instances and 11 that must be rejected. After a change to
 triage or the pipeline, run them and check nothing moved:
 
 ```bash
 .venv/bin/python cluster/prepare.py --name gold-<date> --pr $(.venv/bin/python -c \
-    "import json; g=json.load(open('triage/gold.json')); print(*g['accept'], *g['reject'])")
+    "import json; g=json.load(open('triage/gold/zephyr.json')); print(*g['accept'], *g['reject'])")
 .venv/bin/python cluster/submit.py pipeline --run gold-<date>
 .venv/bin/python cluster/report.py --run gold-<date> --scorecard   # triage/scorecard.md
 ```
@@ -725,7 +725,7 @@ validation run on x86_64, the model on Spark. CPU jobs use
 `slurm.build_cpus_per_node`, `build_mem` and `build_python`; Spark jobs keep
 `cpus_per_node`, `mem` and `triage_python`. `paths.contiki_ng_image` may point
 at a local copy of the upstream CI image. The model's instructions are
-[contiki_ng_triage.md](../triage/prompts/contiki_ng_triage.md).
+[triage/prompts/contiki-ng.md](../triage/prompts/contiki-ng.md).
 
 ```bash
 P=/path/to/python3   # one with the pipeline's dependencies
