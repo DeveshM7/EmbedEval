@@ -208,10 +208,6 @@ equal the run's steps.
   `EMBEDEVAL_LOCAL_API_KEY`.
 - **On GB10, a stopped vLLM server's GPU memory is not freed until the Slurm job ends**, so a failed server cannot be
   restarted inside the same job: start a new job.
-- **One job for several models:** `cluster/templates/eval_pilot.sbatch` (with `scripts/eval_pilot_server.sh`,
-  `scripts/eval_pilot_riot.sh`) runs several models side by side in one heterogeneous job (Scholar counts it as
-  one of the two jobs you may run). `EVAL_PILOT_PLAN` lists `<profile> <nodes> <zephyr workers> <riot workers>` per
-  line. Adapt the worker part to your project's runner.
 
 ## 5. Reliability fixes worth taking
 

@@ -87,7 +87,6 @@ Started by the job files in `cluster/templates/` (see `docs/running_on_scholar.m
 | `eval_nuttx_x86_server.sh`, `eval_nuttx_x86_agents.sh` | `eval_nuttx_x86.sbatch` | NuttX, x86_64 problems |
 | `eval_mynewt_server.sh`, `eval_mynewt_agents.sh` | `eval_mynewt.sbatch` | Mynewt |
 | `eval_contiki_ng_server.sh`, `eval_contiki_ng_agents.sh` | `eval_contiki_ng.sbatch` | Contiki-NG |
-| `eval_pilot_server.sh`, `eval_pilot_riot.sh` | `eval_pilot.sbatch` | the model pilots: several models side by side in one job |
 
 ## 6. Results
 

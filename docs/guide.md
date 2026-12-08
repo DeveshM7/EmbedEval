@@ -430,9 +430,7 @@ scripts/            Zephyr pipeline: filter_candidates.py, zephyr_env.py,
                     Docker side: build_bases.py, build_config.py
 templates/zephyr/   Apptainer recipes, run_tests, lookup tables
 docker/bases/       Docker base images (NuttX, RIOT)
-docker/instances/   RIOT and the six Docker NuttX instances; the hand-built
-                    Zephyr ones are kept as reference metadata only and are
-                    not built
+docker/instances/   the six Docker NuttX instances (not part of the evaluation)
 apptainer/instances/  validated Zephyr and RIOT instances: the benchmark (recipes;
                     images are built from them); nuttx/, mynewt/ and contiki-ng/
                     hold those projects' validated instances

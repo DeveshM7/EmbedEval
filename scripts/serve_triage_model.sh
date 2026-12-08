@@ -15,8 +15,8 @@
 #     .venv/bin/python scripts/triage_prs.py run --profile qwen38 --gold
 #
 # Listens on 127.0.0.1 only: triage runs on the same node, so nothing is
-# exposed on the cluster network. Ready takes ~10 min for qwen38 and ~16 for
-# nemotron, most of it loading weights and compiling on first use.
+# exposed on the cluster network. Ready takes ~10 min for qwen38, most of it
+# loading weights and compiling on first use.
 #
 # Two things differ from the model cards' `docker run`, and both are required
 # on this machine, not tuning:
