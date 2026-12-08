@@ -15,8 +15,10 @@ Files, all in `templates/nuttx/qemu-armv8a/`:
 |---|---|
 | `nuttx-qemu.def` | Apptainer image: Ubuntu 24.04, NuttX build tools, Arm's `aarch64-none-elf` 12.3.rel1, `qemu-system-aarch64` (8.2.2) |
 | `run_tests.sh.tmpl` | boots `/testbed/nuttx`, runs `ostest`, classifies the log like the sim runner; exit 0/1/2 |
-| `validate_qemu.sbatch` | the fail-before / pass-after check of one pair, as `validate_instance.py` does it |
-| `cases/nuttx__nuttx-10934/` | the proof case: `vars.sh` (commits, config, banners) and `test_patch.diff` |
+
+The prototype's own check job (`validate_qemu.sbatch`, with its inputs in
+`cases/nuttx__nuttx-10934/`) is retired: the instance is validated like every
+other one now. It is in the history, at commit d765cee.
 
 ## Result: apps #2137 / kernel #10934 is VALID on `qemu-armv8a:nsh_smp`
 
@@ -51,8 +53,8 @@ then runs the handler that releases it, so the next nowait call spins
 forever. [Kernel #10970](https://github.com/apache/nuttx/pull/10970) ("smp
 call exit immediately when cpuset change to 0") fixes this; its PR body says
 "Testing: qemu-armv8a:nsh_smp smp_call test". It merged at 13:12 UTC on
-2023-10-18, before the apps PR (14:20 UTC). `vars.sh` applies its single
-commit `083c87b39a` after the #10934 range (`EXTRA_FIX_COMMITS`).
+2023-10-18, before the apps PR (14:20 UTC). The instance applies its single
+commit `083c87b39a` after the #10934 range (`extra_fix_prs` in its metadata).
 
 **Config.** The only override is `CONFIG_SMP_CALL=y`. It is appended after
 `make olddefconfig`, as the Docker template's `EXTRA_CONFIG_RUN` does, because
@@ -190,20 +192,19 @@ is not needed: TCG boots in about 1 s.
 ostest takes about the same time on 1 and 4 vCPUs, and with or without sched
 logging, so its own sleeps and timeouts dominate, not emulation speed. The
 default 600 s `run_tests` timeout is about 5x a normal run. The harness's
-NuttX `command_timeout` (600 s) covers one run plus a build.
+NuttX `command_timeout` (900 s) covers one run plus a build.
 
 ## Reproducing
 
+The instance is built and validated like any other (on an ARM64 Spark node,
+inside a `spark-batch` job):
+
 ```sh
-# on the login node; inputs are this directory, synced to $T/proto
-T=/scratch/scholar/$USER/nuttx-qemu-dev
-rsync -a templates/nuttx/qemu-armv8a/ scholar.rcac.purdue.edu:$T/proto/
-sbatch $T/proto/validate_qemu.sbatch nuttx__nuttx-10934   # log: $T/job-<id>.log
+python scripts/build_instances.py --instance nuttx__nuttx-10934-a2137
+python scripts/validate_instance.py nuttx__nuttx-10934-a2137 --determinism 5
 ```
 
-The job builds `$T/nuttx-qemu.sif` if it is missing and reads the full clones in
-`/scratch/scholar/$USER/repos/`. `RUN_TIMEOUT` (environment) overrides the
-600 s run cap. Logs of the runs above are in
+Logs of the prototype's runs above are in
 `/scratch/scholar/zhan5136/nuttx-qemu-dev/` (`job-476972.log`: the #10934-only
 hang; `job-476979.log`: sched info on; `job-476984.log`: VALID;
 `job-476980.log`: `nsh` and native gcc probe).

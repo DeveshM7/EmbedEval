@@ -59,7 +59,7 @@ import riot_env  # noqa: E402
 from riot_check import diff  # noqa: E402
 from riot_select import unpack  # noqa: E402
 
-RUN_TESTS = Path(__file__).resolve().parent.parent / "templates" / "riot" / "run_tests.py"
+RUN_TESTS = Path(__file__).resolve().parent.parent / "templates" / "riot" / "apptainer" / "run_tests.py"
 BUILD_TIMEOUT = 3600        # seconds, for each build of all the instance's tests
 RUN_TIMEOUT = 3600          # for each run_tests in validation
 # gc.auto: git's clean-up in the background deletes files while the layer is packed
