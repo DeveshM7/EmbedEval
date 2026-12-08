@@ -26,8 +26,8 @@ How to set up, build, validate and run EmbedEval, project by project. The
 | | |
 |---|---|
 | Python | 3.11 (tested) |
-| Docker | NuttX and RIOT: running, ~40 GB free for images |
-| Apptainer | Zephyr: 1.2+ with rootless `--fakeroot` builds; ~9 GB of shared images plus 2–5 GB per instance while it is built. With `cluster/`, all under `$SCRATCH/embedeval/`; scripts run on their own use `$EMBEDEVAL_WORK` (default `$SCRATCH/embedeval-twister`) |
+| Docker | only for the six older Docker NuttX instances (`docker/instances/`, not part of the evaluation): running, ~40 GB free |
+| Apptainer | every project: 1.2+ with rootless `--fakeroot` builds; ~9 GB of shared images plus 2–5 GB per instance while it is built. With `cluster/`, all under `$SCRATCH/embedeval/`; scripts run on their own use `$EMBEDEVAL_WORK` (default `$SCRATCH/embedeval-twister`) |
 | git | for cloning upstream repos during validation |
 | API key | for whichever model you run |
 
@@ -55,9 +55,9 @@ Activate the venv before running anything. The commands below assume it is
 active; a system Python will not have `minisweagent` and will fail only once a
 run actually starts, not at `--dry-run`.
 
-Images are large — a NuttX instance is ~8.7 GB — and each Docker project needs
-its base image built once before any of its instances. Zephyr's shared images
-are built automatically the first time an instance of their era needs them.
+Images are large — a NuttX instance is several GB. Each project's shared base
+images (Zephyr's per era, NuttX's, Mynewt's, RIOT's) are built automatically the
+first time an instance needs them.
 
 ---
 
@@ -65,8 +65,8 @@ are built automatically the first time an instance of their era needs them.
 
 These are deliberately separate and share no code:
 
-- **`scripts/`** — *building* instances. Turns a PR into an image (Apptainer for
-  Zephyr, Docker for NuttX and RIOT) and proves the image behaves correctly.
+- **`scripts/`** — *building* instances. Turns a PR into an Apptainer image (Docker
+  only for the six older NuttX instances) and proves the image behaves correctly.
 - **`harness/`** — *running* agents. Points a model at an image and grades what
   it produces.
 
@@ -120,10 +120,9 @@ Every command takes the same three selection flags:
 ```
 
 Instance ids are `<project>__<project>-<PR>`, matching the directory names under
-`apptainer/instances/` (Zephyr, RIOT), `apptainer/instances/nuttx/` (NuttX, Apptainer;
-ids `nuttx__nuttx-<kernel PR>-a<apps PR>`), `apptainer/instances/mynewt/`,
-`apptainer/instances/contiki-ng/` and `docker/instances/` (the remaining Docker
-ones). Use lowercase. `EMBEDEVAL_INSTANCES_DIR` points every command at another folder
+`apptainer/instances/<project>/` (`zephyr/`, `riot/`, `nuttx/` with ids
+`nuttx__nuttx-<kernel PR>-a<apps PR>`, `mynewt/`, `contiki-ng/`) and
+`docker/instances/` (the six older Docker NuttX ones). Use lowercase. `EMBEDEVAL_INSTANCES_DIR` points every command at another folder
 instead -- `generated/`, say, to work on instances before they are promoted.
 
 ## Selecting models
@@ -138,6 +137,10 @@ Use the short name or the full LiteLLM name:
 | `Qwen-3-coder` | `together_ai/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8` |
 | `DeepSeek-V3` | `together_ai/deepseek-ai/DeepSeek-V3` |
 | `qwen38-nvfp4` | `openai/qwen38-nvfp4` — local, served by `scripts/serve_triage_model.sh`; run the harness on the server's node |
+
+Every profile in `triage/models.json` is a local model the same way, among them the four of
+the evaluation (`minimax-m25-nvfp4-thinkfix`, `minimax-m2`, `glm-46-nvfp4`, `gpt-oss-120b`;
+see [models.md](models.md)).
 
 Add `--dry-run` to `run.py`, `evaluate_patches.py`, `build_instances.py`, or
 `build_bases.py` to see what each *would* do without starting containers or
@@ -163,9 +166,9 @@ harness/results.py` gathers the folders into one table per project.
 
 ## How an instance works
 
-A RIOT directory under `docker/instances/` holds four things (a NuttX one in
-`apptainer/instances/nuttx/` holds `instance.def` instead of the Dockerfile,
-plus `validation.json`):
+A Docker instance (the six older NuttX ones in `docker/instances/`) holds four
+things; an Apptainer NuttX one in `apptainer/instances/nuttx/` holds
+`instance.def` instead of the Dockerfile, plus `validation.json`:
 
 | file | purpose |
 |---|---|
@@ -241,7 +244,7 @@ python scripts/twister_pipeline.py --pr <pr>... --verdicts <dir>       # generat
   Python, SDK and twister options of its era (`scripts/zephyr_env.py`).
 - **dry run** asks twister's own filters which pairs can run, in seconds,
   with no SDK or modules. A PR with no runnable pair is rejected before triage.
-- **triage** (`docs/pr_triage.md`) picks one selected pair, writes the problem
+- **triage** (`triage/prompts/pr_triage.md`) picks one selected pair, writes the problem
   statement and the test lists.
 - **generate → build → validate** turns a verdict into an Apptainer image
   layered on shared Python and SDK images for its era, then checks that
@@ -281,14 +284,14 @@ Spark, validation on the x86 `cpu` partition):
 [docs/running_on_scholar.md, section 11](running_on_scholar.md#11-mynewt-runs).
 Evaluating a model on the 61 instances is one `sbatch`
 of `cluster/jobs/eval_mynewt.sbatch` (a model server on Spark, the agents
-on `cpu`; [section 13](running_on_scholar.md#13-evaluating-on-the-cluster)):
+on `cpu`; [evaluation.md](evaluation.md)):
 
 ```bash
 sbatch --export=NONE,EVAL_MODEL=qwen38-nvfp4 \
     -o $SCRATCH/embedeval/eval/logs/%x-%j.out cluster/jobs/eval_mynewt.sbatch
 ```
 
-The [Mynewt triage document](mynewt_triage.md) is the triage model's
+The [Mynewt triage document](../triage/prompts/mynewt_triage.md) is the triage model's
 instructions. Validation records baseline diagnostics, then requires a failure
 attributable to the selected production change and a pass with that change
 applied; runtime, compile, configuration and dependency failures have separate
@@ -376,8 +379,8 @@ python harness/evaluate_patches.py --instance contiki-ng__contiki-ng-3246 --mode
 ([docs/running_on_scholar.md, section 12](running_on_scholar.md#12-contiki-ng-runs)),
 and evaluating a model on the 37 instances is one `sbatch` of
 `cluster/jobs/eval_contiki_ng.sbatch`
-([section 13](running_on_scholar.md#13-evaluating-on-the-cluster)).
-The [Contiki-NG triage document](contiki_ng_triage.md) is the triage
+([evaluation.md](evaluation.md)).
+The [Contiki-NG triage document](../triage/prompts/contiki_ng_triage.md) is the triage
 model's instructions.
 
 ---
@@ -401,7 +404,7 @@ Each of those instances runs on one architecture only (Mynewt and Contiki-NG:
 x86_64; NuttX: 18 aarch64 and 11 x86_64). The six NuttX instances in
 `docker/instances/` are not part of cluster
 evaluation and have no hidden tests. Settings, results and what is hidden:
-[docs/running_on_scholar.md, section 13](running_on_scholar.md#13-evaluating-on-the-cluster).
+[docs/evaluation.md](evaluation.md).
 
 The [evaluation results](../results/README.md) cover 220 problems from all five
 projects for each of the four models; the tables are in
@@ -419,12 +422,10 @@ cluster/            the pipeline on Scholar: config, setup.py, prepare.py,
                     submit.py, node_worker.py, report.py; templates/ holds the
                     job templates submit.py fills in, jobs/ the job files you
                     submit yourself (jobs/eval_*.sbatch: the evaluations)
-docs/               running_on_scholar.md (using the pipeline),
-                    pipeline_internals.md (how it works), pr_triage.md (the
-                    model's triage instructions; contiki_ng_triage.md for
-                    Contiki-NG)
-triage/             models.json (model profiles), gold.json (the Zephyr gold set),
-                    NuttX: nuttx_apps_gold.json, ga/ (prompt tuning), nuttx_reviewed/
+docs/               the documentation (docs/README.md lists it)
+triage/             models.json (model profiles), prompts/ (the triage model's
+                    instructions, one per project), the gold sets (gold.json is
+                    Zephyr's), NuttX: ga/ (prompt tuning), nuttx_reviewed/
 scripts/            Zephyr pipeline: filter_candidates.py, zephyr_env.py,
                     dry_run.py, triage_prs.py, generate_instance.py,
                     build_instances.py, validate_instance.py, twister_pipeline.py, ...

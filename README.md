@@ -66,9 +66,9 @@ are in [eval-sets/](eval-sets/).
 1. **Find candidates:** merged pull requests that change code and add or change tests.
 2. **Triage with an LLM:** decide whether the pull request makes a fair problem, pick the
    tests that check it, and write the problem statement
-   ([docs/pr_triage.md](docs/pr_triage.md); per project:
-   [RIOT](docs/riot_triage.md), [NuttX](docs/nuttx_apps_triage.md),
-   [Mynewt](docs/mynewt_triage.md), [Contiki-NG](docs/contiki_ng_triage.md)).
+   ([triage/prompts/pr_triage.md](triage/prompts/pr_triage.md); per project:
+   [RIOT](triage/prompts/riot_triage.md), [NuttX](triage/prompts/nuttx_apps_triage.md),
+   [Mynewt](triage/prompts/mynewt_triage.md), [Contiki-NG](triage/prompts/contiki_ng_triage.md)).
 3. **Build and validate:** build a container image for the problem and keep it only if the
    tests fail before the fix and pass after it, the same way every time, with no trace of the
    fix in the image.

@@ -69,7 +69,7 @@ Two layers, kept apart on purpose:
 | `ledger.py` | (library) | every PR's settled outcome across runs: which outcomes count as settled, `latest`, `record` (under a lock) | `shared/ledger.jsonl` |
 | `templates/pipeline.sbatch` | -- | the job script template | -- |
 | `templates/phase.sbatch` | -- | the job script template of one phase (`triage`, `observe`, `statement`, `validate`), submitted by `submit.py` for Mynewt, NuttX and Contiki-NG runs (running_on_scholar.md, sections 11 and 12) | -- |
-| `jobs/eval_<project>.sbatch` | -- | the evaluation runners, submitted with `sbatch` directly, not by `submit.py` (running_on_scholar.md, section 13) | -- |
+| `jobs/eval_<project>.sbatch` | -- | the evaluation runners, submitted with `sbatch` directly, not by `submit.py` (evaluation.md) | -- |
 
 ### 2.2 `scripts/`, the pipeline stages
 
@@ -78,7 +78,7 @@ Two layers, kept apart on purpose:
 | `filter_candidates.py` | fetch, filter, enrich | GitHub API, the clone, `shared/github/` | `shared/github/prs/`, `shared/github/enriched/`, `candidates/fetched.json`, `candidates/candidates.jsonl`, `enriched/<pr>.json` |
 | `zephyr_env.py` | (library, used by enrich) | the PR's commits in the clone | the record's `twister` block: suites, scenarios, boards, Python, SDK, twister options |
 | `dry_run.py` | dry run | the record; a minimal tree from `git archive`; twister `--dry-run` in the Python image | `dryrun/<pr>.json` |
-| `triage_prs.py` | triage | the record, the dry run, `docs/pr_triage.md`, the model server | `triage/<pr>.json`, `<pr>.trace.json` |
+| `triage_prs.py` | triage | the record, the dry run, `triage/prompts/pr_triage.md`, the model server | `triage/<pr>.json`, `<pr>.trace.json` |
 | `generate_instance.py` | generate | the verdict, the record | `instances/<id>/` recipe files |
 | `build_instances.py` | build | the recipe; shared Python and SDK images | `work/images/instances/<id>.sif` |
 | `validate_instance.py` | validate | the image; the upstream fix from the clone | `instances/<id>/validation.json` |
@@ -546,7 +546,7 @@ tool calls come back as plain text).
 
 | What | Where |
 |---|---|
-| the instructions the model gets | `docs/pr_triage.md` (read at run time; a copy is saved per call) |
+| the instructions the model gets | `triage/prompts/pr_triage.md` (read at run time; a copy is saved per call) |
 | how the record is rendered | `render_record` in `scripts/triage_prs.py` |
 | the record's size budget | `RECORD_BUDGET` (400,000 characters; larger records are trimmed, `fit_record`) |
 | tool rounds before it must answer | `MAX_TOOL_ROUNDS` (8) |
@@ -575,7 +575,7 @@ the SDK image has its toolchain and emulator. To add one:
    `CANDIDATE_BOARDS` in `scripts/zephyr_env.py`. The dry run then tries it.
 2. Make sure `templates/zephyr/apptainer/sdk.def` installs its toolchain
    and QEMU. A changed recipe gives new SDK images (new hash).
-3. Describe it in the "What we can run" section of `docs/pr_triage.md`.
+3. Describe it in the "What we can run" section of `triage/prompts/pr_triage.md`.
 4. Run the gold set.
 
 ### 7.7 Another project
@@ -587,7 +587,7 @@ The method is not specific to Zephyr; the facts are:
 | hard filters, enrichment | `filter_candidates.py`, `zephyr_env.py` | how your tests are found and declared; your targets' facts |
 | dry run | twister's filters | your test runner's own selection, if it has one |
 | record rendering, verdict checks | `render_record`, `check_verdict` | your record's sections; your test-name syntax |
-| instructions | `docs/pr_triage.md` | written for your project |
+| instructions | `triage/prompts/pr_triage.md` | written for your project |
 | gold set | `triage/gold.json` | your known instances and rejects |
 | image recipes, `run_tests` | `templates/zephyr/apptainer/` | yours |
 

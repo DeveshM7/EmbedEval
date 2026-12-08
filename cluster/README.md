@@ -50,7 +50,8 @@ A run goes: `prepare.py` (on the node you are on), then `submit.py` (one Slurm j
 ### Evaluating a model
 
 Each job runs one model on one project's problems: model servers on the GB10 nodes, agents
-on the same nodes or on x86 `cpu` nodes, and grading. Settings and an example command are in
+on the same nodes or on x86 `cpu` nodes, and grading (the rules and results: `docs/evaluation.md`;
+the models: `docs/models.md`). Settings and an example command are in
 each file's header; the node scripts they start are in `scripts/` (see `scripts/README.md`).
 
 | File | Project | Shape |

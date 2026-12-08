@@ -7,7 +7,7 @@ each as fix or feature, and write the problem statement.
     python scripts/riot_triage.py --run-dir DIR run --api-base URL --profile P [--pr N ...]
     python scripts/riot_triage.py eval DIR [DIR ...]
 
-docs/riot_triage.md is the model's instructions. The record it reads holds what
+triage/prompts/riot_triage.md is the model's instructions. The record it reads holds what
 GitHub has (description, issues, discussion; `enrich`) and what the earlier stages
 found (the source and test diffs, how each test went; DIR/check/). It uses no tools:
 the record is enough, and each tool round costs a full pass of thinking.
@@ -38,7 +38,7 @@ import apptainer_util as au  # noqa: E402,F401
 import riot_env  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-INSTRUCTIONS = REPO_ROOT / "docs" / "riot_triage.md"
+INSTRUCTIONS = REPO_ROOT / "triage" / "prompts" / "riot_triage.md"
 GOLD = REPO_ROOT / "triage" / "riot_gold.json"
 PROFILES = REPO_ROOT / "triage" / "models.json"
 REJECT_REASONS = {"no_behaviour_change", "build_only", "tests_do_not_check_it",

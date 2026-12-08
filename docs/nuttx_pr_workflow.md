@@ -25,7 +25,7 @@ At scale, the same steps run as the cluster pipeline on Scholar (below).
 
 The model gets one merged apps PR that changes `testing/ostest/` (189 of
 them, from `candidates/nuttx/apps_merged_file_scan.json`), classifies it and
-finds the kernel PRs itself. The prompt is `docs/nuttx_apps_triage.md`.
+finds the kernel PRs itself. The prompt is `triage/prompts/nuttx_apps_triage.md`.
 
 Its tools read either repository at the apps PR's base or head, a kernel
 PR's base or head, any commit, or the default branch as of a date;
@@ -60,7 +60,7 @@ each individual is the base prompt (`triage/ga/base_prompt.md`) plus named
 rules from `triage/ga/rules.json` and knob settings, stored with its prompt
 under `triage/ga/individuals/<sha>/`. The winner, `68660ee811` (13/13 on the
 gold in two of three repeats), is the prompt the 189-PR run used and the one
-in `docs/nuttx_apps_triage.md`. The cluster pipeline can also run a frozen
+in `triage/prompts/nuttx_apps_triage.md`. The cluster pipeline can also run a frozen
 snapshot of an individual through `nuttx.individual` in its config.
 
 ## Generate and validate
@@ -143,8 +143,8 @@ test change applied, and the problem statement. Nothing else:
 
 That describes the image. When an agent is evaluated, the apps test change is
 hidden from it as well and each repository's history is made one commit
-([running_on_scholar.md, section
-13.4](running_on_scholar.md#134-what-is-hidden-from-the-agent)).
+([evaluation.md, section
+4](evaluation.md#4-what-is-hidden-from-the-agent)).
 
 `validate_instance.py` checks the image before any test
 (`scripts/nuttx_leakcheck.py`: history, refs, fix commits and fixed blobs,
@@ -220,8 +220,7 @@ settings, the rules every evaluation follows (250 steps, 120 minutes per run,
 no network, one commit of history, the PR's tests hidden, a run is tested only
 if the agent submitted it), the Python environment the x86 runner needs and
 what a cluster evaluation does not cover (the six Docker instances in
-`docker/instances/`) are in [running_on_scholar.md, section
-13](running_on_scholar.md#13-evaluating-on-the-cluster).
+`docker/instances/`) are in [evaluation.md](evaluation.md).
 
 The triage tools read full bare clones of both repositories, linked where the
 scripts look for them:

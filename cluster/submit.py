@@ -100,7 +100,7 @@ def plan_nodes(cfg: dict, work_nodes: int, idle: int) -> tuple[int, int, str]:
 
 
 # What a Mynewt job runs: the code, frozen per job (freeze_source).
-SOURCE_DIRS = ("cluster", "scripts", "harness", "templates", "docs")
+SOURCE_DIRS = ("cluster", "scripts", "harness", "templates", "docs", "triage/prompts")
 SOURCE_FILES = ("triage/models.json", "triage/mynewt_gold.json", "triage/nuttx_apps_gold.json",
                 "triage/gold-contiki-ng.json", "requirements.txt", ".embedeval-revision")
 SKIP_DIRS = {"__pycache__", ".pytest_cache", ".git", ".venv", "runs", "generated", "outputs"}
@@ -139,7 +139,7 @@ def freeze_source(source: Path, destination: Path) -> dict:
         files[rel.as_posix()] = hashlib.sha256(data).hexdigest()
     required = {"cluster/node_worker.py", "cluster/report.py", "scripts/triage_prs.py",
                 "scripts/contiki_ng_pipeline.py", "harness/projects.py",
-                "templates/contiki-ng/apptainer/instance.def.tmpl", "docs/contiki_ng_triage.md",
+                "templates/contiki-ng/apptainer/instance.def.tmpl", "triage/prompts/contiki_ng_triage.md",
                 "triage/models.json", "triage/gold-contiki-ng.json", "requirements.txt"}
     missing = required - files.keys()
     if missing:

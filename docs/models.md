@@ -1,30 +1,26 @@
-# Running the four evaluation models: what to change on your branch
+# The four evaluated models
 
-For the NuttX, Mynewt and Contiki-NG branch owners. `main` (038cee7, pushed 2026-11-16) can now run the four
-open-weight models we will evaluate. This lists every change we had to make, so that you can do the same on your
-branch and machines. The code is on `main`: copy it, or merge `main` and keep your project's parts.
+How the four open-weight models of the evaluation are set up and served: their profiles, the
+harness settings and output repairs they need, serving them with vLLM on Scholar's GB10 nodes,
+and what kept the full runs reliable. How an evaluation is run: [evaluation.md](evaluation.md).
 
-**Updated 2026-11-18, after the full Zephyr runs of all four models:** one more model fix
-(MiniMax M2, section 3b), the memory and node settings that worked (section 4), and how to run reliably on the
-GB10 nodes (section 5b). The M2 fix and the multi-node job files are now on `main` too (2026-11-21).
-
-**Updated 2026-11-21, after the full RIOT runs:** MiniMax M2.5 now also gets the closing-tag repair: **run M2.5
-with the profile `minimax-m25-nvfp4-thinkfix` only** (section 3b). Our M2.5 results without the repair are set
-aside. Also: agents killed by memory on shared nodes, and more nodes to exclude (section 5b).
+**MiniMax M2.5 runs with the profile `minimax-m25-nvfp4-thinkfix` only** (the closing-tag repair,
+section 3b); results of M2.5 without it are not counted.
 
 **The models** (chosen after pilots on 5 Zephyr/RIOT tasks each):
 
-| Model | Profile (`triage/models.json`) | Weights (Hugging Face, revision) | Precision | Agents per server | Pilot (5) | SWE-bench Verified, bash-only |
+| Model | Profile (`triage/models.json`) | Weights (Hugging Face, revision) | Precision | Agents per server | Pilot (5) | SWE-bench Verified |
 |---|---|---|---|---|---|---|
 | MiniMax M2.5 | `minimax-m25-nvfp4-thinkfix` | `nvidia/MiniMax-M2.5-NVFP4` @ `b6220d658389629b9d507d4b2bb314f41fea7898` | NVFP4 (~126 GB) | 2 | 4/5 | 75.8 |
 | MiniMax M2 | `minimax-m2` | `MiniMaxAI/MiniMax-M2` @ `04312f0cfbdeefb912575595b7c045512a29293c` | FP8 (~215 GB) | 2 | 2/5 (before section 3b's fix) | 61.0 |
 | GLM 4.6 | `glm-46-nvfp4` | `RedHatAI/GLM-4.6-NVFP4` @ `67d1628eac13f95ac8648600d68356390abe1c95` | NVFP4 (~192 GB) | 3 | 4/5 | 55.4 |
-| gpt-oss-120b | `gpt-oss-120b` | `openai/gpt-oss-120b` @ `b5c939de8f754692c1647ca79fbf85e8c1e70f8a` | MXFP4 (~60 GB) | 3 | 4/5 | 26.0 |
+| gpt-oss-120b | `gpt-oss-120b` | `openai/gpt-oss-120b` @ `b5c939de8f754692c1647ca79fbf85e8c1e70f8a` | MXFP4 (~60 GB) | 3 | 4/5 | 52.6 (OpenAI, medium effort; 26.0 on the bash-only board) |
 
 Nodes per server and memory share depend on the kind of node: see section 4.
 
-Our aim is to compare with the **published** bash-only SWE-bench Verified scores (mini-SWE-agent, the agent we
-use), so the agent setup must match theirs as closely as possible. That is why sections 2 and 3 matter.
+The aim is to compare with the **published** SWE-bench Verified scores (for three of the models the bash-only
+runs with mini-SWE-agent, the agent we use; sources in `eval-sets/swebench_verified.csv`), so the agent setup
+must match theirs as closely as possible. That is why sections 2 and 3 matter.
 
 ---
 
@@ -269,33 +265,3 @@ Signs that something is set up wrong, not the model: many format errors (check t
 templates in section 2), a context overflow after one large command (output truncation missing), or the same
 command repeated tens of times (we saw this with Devstral, dropped for it, and with MiniMax M2 before section 3b's
 fix: check that its reasoning is closed in the conversation).
-
-## Commits on `main`, for reference
-
-| Commit | What |
-|---|---|
-| 32d1d13 | model profiles; every profile a model; per-profile context |
-| 76da297 | one model over several nodes (and a Qwen parser plugin, no longer used) |
-| f8ab156 | several models in one pilot job |
-| 36613d3 | the SWE-bench run's format-error and output-truncation templates |
-| 95b24b2 | gpt-oss stray `]` repair |
-| d6ab341 | gpt-oss submission-as-text repair |
-| 2df4815 | NFS clean-up fix, tracebacks |
-| 038cee7 | GLM 4.6 and MiniMax M2 profiles, weight revisions |
-| 99d640b | closing-tag repair (MiniMax M2 and M2.5), profile `minimax-m25-nvfp4-thinkfix` |
-| 12b1873 | job files for the full runs (multi-node servers, RIOT agents on cpu nodes, watchdog) |
-
-## Also needed: the evaluation rules already on `main`
-
-These came before the model work; your branch needs them too for results that compare:
-
-1. **Hide the PR's tests from the agent.** At the start of each run (in the run's overlay only): undo the test
-   diff, delete `/opt/embedeval/test_patch.diff`, strip test names from the runner's settings, remove leftovers
-   that reveal the tests (prebuilt output, indexes), and replace `run_tests` with one that runs the tests the agent
-   names. Grading stays as is. See `harness/hidden_tests.py` and `harness/agent_run_tests/`.
-2. **Prompt:** say the tests are hidden; tell the agent to write its own tests and to submit once its change and
-   tests pass; add "time is limited". The text is in `harness/hidden_tests.py`.
-3. **Use the verified statements:** use an instance's `problem_statement_fixed` when present (`statement_of` in
-   `harness/run.py`).
-4. **Limits:** 250 steps and a 2-hour cap per run (section 2).
-5. **Grade only submitted runs,** and retry an infrastructure error once before counting the run "not run".

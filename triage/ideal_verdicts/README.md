@@ -2,7 +2,7 @@
 
 Hand-written triage verdicts that stand in for the model while the twister
 pipeline (enrich -> dry run -> generate -> build -> validate) is developed and
-tested on its own. Same format as a model verdict (`docs/pr_triage.md`), plus
+tested on its own. Same format as a model verdict (`triage/prompts/pr_triage.md`), plus
 the twister fields the pipeline needs: `test_path` and `scenario`.
 
 - The eight gold accepts use the board and scenario of the hand-built

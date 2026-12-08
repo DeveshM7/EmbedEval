@@ -13,7 +13,7 @@ import triage_prs
 
 class ContikiPromptTest(unittest.TestCase):
     def test_instructions_exclude_control_results(self):
-        doc = Path(__file__).resolve().parents[2] / 'docs/contiki_ng_triage.md'
+        doc = Path(__file__).resolve().parents[2] / 'triage/prompts/contiki_ng_triage.md'
         with (patch.object(triage_prs, 'PROJECT', 'contiki-ng'),
               patch.object(triage_prs, 'INSTRUCTIONS', doc)):
             prompt = triage_prs.instruction_text()
@@ -27,7 +27,7 @@ class ContikiPromptTest(unittest.TestCase):
 
     def test_instructions_are_only_for_the_model(self):
         root = Path(__file__).resolve().parents[2]
-        text = (root / 'docs/contiki_ng_triage.md').read_text()
+        text = (root / 'triage/prompts/contiki_ng_triage.md').read_text()
         gold = json.loads((root / 'triage/gold-contiki-ng.json').read_text())
         numbers = set(gold['accept']) | set(gold['reject'])
         self.assertTrue(numbers)

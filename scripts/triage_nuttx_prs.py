@@ -2,7 +2,7 @@
 """Run NuttX triage against a served open-weight model and score it.
 
 The model classifies one merged apps PR and finds its kernel PRs itself
-(docs/nuttx_apps_triage.md, gold triage/nuttx_apps_gold.json).
+(triage/prompts/nuttx_apps_triage.md, gold triage/nuttx_apps_gold.json).
 
     python scripts/triage_nuttx_prs.py apps --profile qwen38-nvfp4 --gold
     python scripts/triage_nuttx_prs.py apps --profile qwen38-nvfp4 --gold --blind
@@ -40,7 +40,7 @@ import nuttx_config
 from nuttx_candidates import APPS, DATA, KERNEL, KERNEL_LINK
 
 ROOT = Path(__file__).resolve().parent.parent
-APPS_PROMPT = ROOT / "docs" / "nuttx_apps_triage.md"
+APPS_PROMPT = ROOT / "triage" / "prompts" / "nuttx_apps_triage.md"
 APPS_GOLD = ROOT / "triage" / "nuttx_apps_gold.json"
 MODELS = ROOT / "triage" / "models.json"
 RUNS = Path(os.environ.get("EMBEDEVAL_NUTTX_RUNS") or ROOT / "triage" / "nuttx_runs")

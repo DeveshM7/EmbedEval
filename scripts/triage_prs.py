@@ -12,7 +12,7 @@ over vLLM's OpenAI-compatible API, so nothing here is specific to one model:
 --profile names an entry in triage/models.json, which carries the sampling
 settings its model card recommends.
 
-For each PR the model gets docs/pr_triage.md as its instructions and the whole
+For each PR the model gets triage/prompts/pr_triage.md as its instructions and the whole
 enriched record (scripts/filter_candidates.py enrich) as the first message,
 including the pre-change source the PR modifies and our boards' files at its
 base commit. Every record so far is under 85K tokens, far inside the context
@@ -63,7 +63,7 @@ from generate_instance import ensure_clone  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ENRICHED = layout.enriched()
-INSTRUCTIONS = REPO_ROOT / "docs" / "pr_triage.md"
+INSTRUCTIONS = REPO_ROOT / "triage" / "prompts" / "pr_triage.md"
 
 
 def instruction_text():
@@ -497,9 +497,9 @@ def check_verdict_contiki_ng(v, rec):
     return check_verdict(v, rec)
 
 PROJECTS = {
-    "contiki-ng": {"instructions": "docs/contiki_ng_triage.md", "enriched": contiki_ng_enriched,
+    "contiki-ng": {"instructions": "triage/prompts/contiki_ng_triage.md", "enriched": contiki_ng_enriched,
                    "clone": layout.contiki_ng_clone, "render": render_record_contiki_ng, "check": check_verdict_contiki_ng},
-    "zephyr": {"instructions": "docs/pr_triage.md", "enriched": layout.enriched,
+    "zephyr": {"instructions": "triage/prompts/pr_triage.md", "enriched": layout.enriched,
                "clone": ensure_clone, "render": render_record, "check": check_verdict},
 }
 PROJECT = "zephyr"

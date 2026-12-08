@@ -75,7 +75,7 @@ Decide whether a PR makes a fair problem, pick its tests and write the problem s
 
 ## 5. Evaluating models on the cluster
 
-Started by the job files in `cluster/jobs/` (see `docs/running_on_scholar.md`, section 13).
+Started by the job files in `cluster/jobs/` (see `docs/evaluation.md`).
 
 | Script | Job file | What it does |
 |---|---|---|
